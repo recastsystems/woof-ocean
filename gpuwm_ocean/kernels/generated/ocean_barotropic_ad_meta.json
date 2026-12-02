@@ -1,0 +1,88 @@
+{
+  "source": "gpuwm_ocean/kernels/ocean_barotropic.cu",
+  "source_sha256": "7355ec139d8983d07a4f1667b7fb122118e1b8772cfd938d593d2cbe6634db94",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "ocean_bt_step_eta",
+      "tl_name": "ocean_bt_step_eta_tl",
+      "ad_name": "ocean_bt_step_eta_ad",
+      "args": [
+        {"name": "eta_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "ubt", "type": "real", "role": "in", "array_id": 1},
+        {"name": "vbt", "type": "real", "role": "in", "array_id": 2},
+        {"name": "dy_t", "type": "real", "role": "passive_ptr"},
+        {"name": "dx_v", "type": "real", "role": "passive_ptr"},
+        {"name": "face_u", "type": "real", "role": "passive_ptr"},
+        {"name": "face_v", "type": "real", "role": "passive_ptr"},
+        {"name": "area_t", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_t", "type": "real", "role": "passive_ptr"},
+        {"name": "fw", "type": "real", "role": "in", "array_id": 3},
+        {"name": "eta_out", "type": "real", "role": "out"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "dt_bt", "type": "real", "role": "passive_scalar"},
+        {"name": "rho0", "type": "real", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    },
+    {
+      "name": "ocean_bt_step_uv",
+      "tl_name": "ocean_bt_step_uv_tl",
+      "ad_name": "ocean_bt_step_uv_ad",
+      "args": [
+        {"name": "ubt_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "vbt_in", "type": "real", "role": "in", "array_id": 1},
+        {"name": "eta", "type": "real", "role": "in", "array_id": 2},
+        {"name": "fu_bt", "type": "real", "role": "in", "array_id": 3},
+        {"name": "fv_bt", "type": "real", "role": "in", "array_id": 4},
+        {"name": "H", "type": "real", "role": "passive_ptr"},
+        {"name": "dx_t", "type": "real", "role": "passive_ptr"},
+        {"name": "dy_t", "type": "real", "role": "passive_ptr"},
+        {"name": "f_cor", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_u", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_v", "type": "real", "role": "passive_ptr"},
+        {"name": "face_u", "type": "real", "role": "passive_ptr"},
+        {"name": "face_v", "type": "real", "role": "passive_ptr"},
+        {"name": "strait_k_u", "type": "real", "role": "passive_ptr"},
+        {"name": "strait_k_v", "type": "real", "role": "passive_ptr"},
+        {"name": "ubt_out", "type": "real", "role": "out"},
+        {"name": "vbt_out", "type": "real", "role": "out"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "dt_bt", "type": "real", "role": "passive_scalar"},
+        {"name": "grav", "type": "real", "role": "passive_scalar"},
+        {"name": "r_bt", "type": "real", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    },
+    {
+      "name": "ocean_bt_reconcile",
+      "tl_name": "ocean_bt_reconcile_tl",
+      "ad_name": "ocean_bt_reconcile_ad",
+      "args": [
+        {"name": "u_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "v_in", "type": "real", "role": "in", "array_id": 1},
+        {"name": "ubt", "type": "real", "role": "in", "array_id": 2},
+        {"name": "vbt", "type": "real", "role": "in", "array_id": 3},
+        {"name": "H", "type": "real", "role": "passive_ptr"},
+        {"name": "dz_frac", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_u", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_v", "type": "real", "role": "passive_ptr"},
+        {"name": "face_u", "type": "real", "role": "passive_ptr"},
+        {"name": "face_v", "type": "real", "role": "passive_ptr"},
+        {"name": "face_z_u", "type": "real", "role": "passive_ptr"},
+        {"name": "face_z_v", "type": "real", "role": "passive_ptr"},
+        {"name": "u_out", "type": "real", "role": "out"},
+        {"name": "v_out", "type": "real", "role": "out"},
+        {"name": "nz", "type": "int", "role": "passive_scalar"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "source": "gpuwm_ocean/kernels/ocean_kpp.cu",
+  "source_sha256": "04f6b965be16daf824ebb091f09d1e03ec3f9ae6280678782394b89dfd891fb8",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "ocean_kpp_mixing",
+      "tl_name": "ocean_kpp_mixing_tl",
+      "ad_name": "ocean_kpp_mixing_ad",
+      "args": [
+        {"name": "T", "type": "real", "role": "in", "array_id": 0},
+        {"name": "S", "type": "real", "role": "in", "array_id": 1},
+        {"name": "u", "type": "real", "role": "in", "array_id": 2},
+        {"name": "v", "type": "real", "role": "in", "array_id": 3},
+        {"name": "rho", "type": "real", "role": "in", "array_id": 4},
+        {"name": "drho_dT", "type": "real", "role": "in", "array_id": 5},
+        {"name": "drho_dS", "type": "real", "role": "in", "array_id": 6},
+        {"name": "tau_x", "type": "real", "role": "in", "array_id": 7},
+        {"name": "tau_y", "type": "real", "role": "in", "array_id": 8},
+        {"name": "q_sw", "type": "real", "role": "in", "array_id": 9},
+        {"name": "q_ns", "type": "real", "role": "in", "array_id": 10},
+        {"name": "fw", "type": "real", "role": "in", "array_id": 11},
+        {"name": "salt_flx", "type": "real", "role": "in", "array_id": 12},
+        {"name": "H", "type": "real", "role": "passive_ptr"},
+        {"name": "dz_frac", "type": "real", "role": "passive_ptr"},
+        {"name": "f_cor", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_t", "type": "real", "role": "passive_ptr"},
+        {"name": "Kv", "type": "real", "role": "out"},
+        {"name": "Kt", "type": "real", "role": "out"},
+        {"name": "hbl", "type": "real", "role": "out"},
+        {"name": "ghat_T", "type": "real", "role": "out"},
+        {"name": "ghat_S", "type": "real", "role": "out"},
+        {"name": "nz", "type": "int", "role": "passive_scalar"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "rho0", "type": "real", "role": "passive_scalar"},
+        {"name": "cp0", "type": "real", "role": "passive_scalar"},
+        {"name": "grav", "type": "real", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

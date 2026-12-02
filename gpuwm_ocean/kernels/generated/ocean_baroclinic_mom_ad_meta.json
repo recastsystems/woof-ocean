@@ -1,0 +1,48 @@
+{
+  "source": "gpuwm_ocean/kernels/ocean_baroclinic_mom.cu",
+  "source_sha256": "1af6f963f8973b55234b718e10f18c1bd6f7c2b2bd52411fcba86c01cd7ffceb",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "ocean_baroclinic_mom",
+      "tl_name": "ocean_baroclinic_mom_tl",
+      "ad_name": "ocean_baroclinic_mom_ad",
+      "args": [
+        {"name": "u_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "v_in", "type": "real", "role": "in", "array_id": 1},
+        {"name": "phi_p", "type": "real", "role": "in", "array_id": 2},
+        {"name": "Kv", "type": "real", "role": "in", "array_id": 3},
+        {"name": "tau_x", "type": "real", "role": "in", "array_id": 4},
+        {"name": "tau_y", "type": "real", "role": "in", "array_id": 5},
+        {"name": "H", "type": "real", "role": "passive_ptr"},
+        {"name": "dz_frac", "type": "real", "role": "passive_ptr"},
+        {"name": "dx_t", "type": "real", "role": "passive_ptr"},
+        {"name": "dy_t", "type": "real", "role": "passive_ptr"},
+        {"name": "dx_v", "type": "real", "role": "passive_ptr"},
+        {"name": "f_cor", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_u", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_v", "type": "real", "role": "passive_ptr"},
+        {"name": "face_u", "type": "real", "role": "passive_ptr"},
+        {"name": "face_v", "type": "real", "role": "passive_ptr"},
+        {"name": "face_z_u", "type": "real", "role": "passive_ptr"},
+        {"name": "face_z_v", "type": "real", "role": "passive_ptr"},
+        {"name": "strait_k_u", "type": "real", "role": "passive_ptr"},
+        {"name": "strait_k_v", "type": "real", "role": "passive_ptr"},
+        {"name": "u_out", "type": "real", "role": "out"},
+        {"name": "v_out", "type": "real", "role": "out"},
+        {"name": "fu_bt", "type": "real", "role": "out"},
+        {"name": "fv_bt", "type": "real", "role": "out"},
+        {"name": "nz", "type": "int", "role": "passive_scalar"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "dt", "type": "real", "role": "passive_scalar"},
+        {"name": "rho0", "type": "real", "role": "passive_scalar"},
+        {"name": "Ah", "type": "real", "role": "passive_scalar"},
+        {"name": "cd_bot", "type": "real", "role": "passive_scalar"},
+        {"name": "u_tide", "type": "real", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

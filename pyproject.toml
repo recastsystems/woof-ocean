@@ -1,0 +1,76 @@
+[build-system]
+# setuptools>=77 writes the SPDX licence expression and the licence files (PEP 639). The build
+# itself is in setup.py: every wheel is a platform wheel that carries the two Rust programs.
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# THE PUBLIC NAME. This line is the only place the distribution is named: the release build,
+# the tests and the docs' install lines read it or are checked against it
+# (tests/test_packaging.py; `python tools/set_name.py NEW-NAME` rewrites this line and the
+# install lines in one go). The import package (gpuwm_ocean) and the command (gpuwm-ocean) do
+# not follow it.
+name = "recast-woof-ocean"
+version = "0.1.0"
+description = "Experimental differentiable ocean and sea-ice model on the GPU, with its tangent-linear and adjoint"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.md"]
+requires-python = ">=3.11"
+authors = [{ name = "ArWen contributors" }]
+keywords = ["ocean", "sea ice", "adjoint", "tangent linear", "GPU", "CUDA", "differentiable"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Atmospheric Science",
+    "Topic :: Scientific/Engineering :: Oceanography",
+    "Environment :: GPU :: NVIDIA CUDA",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
+]
+dependencies = [
+    "numpy>=2",
+    # gpuwm.ad (the derivative launcher, checkpoint schedule and gate definitions) arrived in 3.0.7;
+    # the committed derivative kernels are written by 3.0.8's generator and compiled against its header
+    "gpuwm>=3.0.8,<3.1",
+]
+
+[project.urls]
+Repository = "https://github.com/recastsystems/woof-ocean"
+Changelog = "https://github.com/recastsystems/woof-ocean/blob/v0.1.0/CHANGELOG.md"
+
+[project.optional-dependencies]
+gpu-cu13 = ["gpuwm[gpu-cu13]>=3.0.8,<3.1"]
+real = ["netCDF4>=1.6", "pygrib>=2.1.5"]
+# maps are drawn by gpuwm's Rust renderer (in the gpuwm wheel); the extra is kept, empty, so
+# older install lines still work
+maps = []
+test = ["pytest>=8"]
+
+[project.scripts]
+gpuwm-ocean = "gpuwm_ocean.cli:main"
+
+[tool.setuptools]
+# The kernel folders hold no Python; they are listed because setuptools wants every folder
+# that carries package data named here.
+packages = ["gpuwm_ocean", "gpuwm_ocean.ad", "gpuwm_ocean.data",
+            "gpuwm_ocean.kernels", "gpuwm_ocean.kernels.smooth", "gpuwm_ocean.kernels.generated"]
+
+[tool.setuptools.package-data]
+# Every file under gpuwm_ocean/ that is not Python must match a line here, or an installed
+# wheel cannot compile its kernels (tests/test_packaging.py checks the tree against these; the
+# release build checks the built wheel against the source distribution). libexec holds the two
+# programs setup.py builds.
+gpuwm_ocean = ["kernels/*.cu", "kernels/smooth/*.cu", "kernels/spec.json", "kernels/generated/*.cu", "kernels/generated/*.json",
+               "libexec/gpuwm-ocean-*"]
+"gpuwm_ocean.data" = ["pins.json", "straits.tsv", "rivers-dai2017.tsv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: needs a CUDA card (skipped without one)"]

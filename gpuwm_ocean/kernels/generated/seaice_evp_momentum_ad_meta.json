@@ -1,0 +1,41 @@
+{
+  "source": "gpuwm_ocean/kernels/seaice_evp_momentum.cu",
+  "source_sha256": "047bc88070aeae992eeaa8250ee1d780b4346e80e5cbf821913cfbb14f35f587",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "seaice_evp_momentum",
+      "tl_name": "seaice_evp_momentum_tl",
+      "ad_name": "seaice_evp_momentum_ad",
+      "args": [
+        {"name": "u_ice_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "v_ice_in", "type": "real", "role": "in", "array_id": 1},
+        {"name": "sig11", "type": "real", "role": "in", "array_id": 2},
+        {"name": "sig22", "type": "real", "role": "in", "array_id": 3},
+        {"name": "sig12", "type": "real", "role": "in", "array_id": 4},
+        {"name": "ice_conc", "type": "real", "role": "in", "array_id": 5},
+        {"name": "ice_vol", "type": "real", "role": "in", "array_id": 6},
+        {"name": "snow_vol", "type": "real", "role": "in", "array_id": 7},
+        {"name": "tau_x_ai", "type": "real", "role": "in", "array_id": 8},
+        {"name": "tau_y_ai", "type": "real", "role": "in", "array_id": 9},
+        {"name": "u_ocn", "type": "real", "role": "in", "array_id": 10},
+        {"name": "v_ocn", "type": "real", "role": "in", "array_id": 11},
+        {"name": "eta", "type": "real", "role": "in", "array_id": 12},
+        {"name": "dx_t", "type": "real", "role": "passive_ptr"},
+        {"name": "dy_t", "type": "real", "role": "passive_ptr"},
+        {"name": "f_cor", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_t", "type": "real", "role": "passive_ptr"},
+        {"name": "u_ice_out", "type": "real", "role": "out"},
+        {"name": "v_ice_out", "type": "real", "role": "out"},
+        {"name": "tau_x_io", "type": "real", "role": "out"},
+        {"name": "tau_y_io", "type": "real", "role": "out"},
+        {"name": "dt_e", "type": "real", "role": "passive_scalar"},
+        {"name": "dt_full", "type": "real", "role": "passive_scalar"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

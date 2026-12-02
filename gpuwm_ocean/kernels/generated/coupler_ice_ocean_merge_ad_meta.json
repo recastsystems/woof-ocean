@@ -1,0 +1,52 @@
+{
+  "source": "gpuwm_ocean/kernels/coupler_ice_ocean_merge.cu",
+  "source_sha256": "ad4c39de374420a9bda14f462f683462ed4f96a5f209a215efa379d26ed49654",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "coupler_ice_ocean_merge",
+      "tl_name": "coupler_ice_ocean_merge_tl",
+      "ad_name": "coupler_ice_ocean_merge_ad",
+      "args": [
+        {"name": "ice_conc", "type": "real", "role": "in", "array_id": 0},
+        {"name": "tsfc_ice", "type": "real", "role": "in", "array_id": 1},
+        {"name": "albedo_ice", "type": "real", "role": "in", "array_id": 2},
+        {"name": "sh_ice", "type": "real", "role": "in", "array_id": 3},
+        {"name": "lh_ice", "type": "real", "role": "in", "array_id": 4},
+        {"name": "u_ice", "type": "real", "role": "in", "array_id": 5},
+        {"name": "v_ice", "type": "real", "role": "in", "array_id": 6},
+        {"name": "tau_x_io", "type": "real", "role": "in", "array_id": 7},
+        {"name": "tau_y_io", "type": "real", "role": "in", "array_id": 8},
+        {"name": "fw_io", "type": "real", "role": "in", "array_id": 9},
+        {"name": "salt_io", "type": "real", "role": "in", "array_id": 10},
+        {"name": "q_ocn_excess", "type": "real", "role": "in", "array_id": 11},
+        {"name": "sst_c", "type": "real", "role": "in", "array_id": 12},
+        {"name": "sss_psu", "type": "real", "role": "in", "array_id": 13},
+        {"name": "u_ocn", "type": "real", "role": "in", "array_id": 14},
+        {"name": "v_ocn", "type": "real", "role": "in", "array_id": 15},
+        {"name": "tau_x_ao", "type": "real", "role": "in", "array_id": 16},
+        {"name": "tau_y_ao", "type": "real", "role": "in", "array_id": 17},
+        {"name": "sh_ocn", "type": "real", "role": "in", "array_id": 18},
+        {"name": "lh_ocn", "type": "real", "role": "in", "array_id": 19},
+        {"name": "q_sw_ocn", "type": "real", "role": "in", "array_id": 20},
+        {"name": "q_ns_ocn", "type": "real", "role": "in", "array_id": 21},
+        {"name": "fw_ocn", "type": "real", "role": "in", "array_id": 22},
+        {"name": "mask_t", "type": "real", "role": "passive_ptr"},
+        {"name": "tau_x_ocn", "type": "real", "role": "out"},
+        {"name": "tau_y_ocn", "type": "real", "role": "out"},
+        {"name": "q_sw_tot", "type": "real", "role": "out"},
+        {"name": "q_ns_tot", "type": "real", "role": "out"},
+        {"name": "fw_tot", "type": "real", "role": "out"},
+        {"name": "salt_flx", "type": "real", "role": "out"},
+        {"name": "q_io", "type": "real", "role": "out"},
+        {"name": "T_sfc_comp", "type": "real", "role": "out"},
+        {"name": "albedo_comp", "type": "real", "role": "out"},
+        {"name": "sh_comp", "type": "real", "role": "out"},
+        {"name": "lh_comp", "type": "real", "role": "out"},
+        {"name": "taux_comp", "type": "real", "role": "out"},
+        {"name": "tauy_comp", "type": "real", "role": "out"},
+        {"name": "n", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

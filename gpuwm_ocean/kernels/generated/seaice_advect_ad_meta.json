@@ -1,0 +1,34 @@
+{
+  "source": "gpuwm_ocean/kernels/seaice_advect.cu",
+  "source_sha256": "97c09844b9d7ac52ccde5686823054278942321ab71820cf97f0f35dae108b9e",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "seaice_advect_ridge",
+      "tl_name": "seaice_advect_ridge_tl",
+      "ad_name": "seaice_advect_ridge_ad",
+      "args": [
+        {"name": "ice_conc_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "ice_vol_in", "type": "real", "role": "in", "array_id": 1},
+        {"name": "snow_vol_in", "type": "real", "role": "in", "array_id": 2},
+        {"name": "T_ice_in", "type": "real", "role": "in", "array_id": 3},
+        {"name": "u_ice", "type": "real", "role": "in", "array_id": 4},
+        {"name": "v_ice", "type": "real", "role": "in", "array_id": 5},
+        {"name": "dx_t", "type": "real", "role": "passive_ptr"},
+        {"name": "dy_t", "type": "real", "role": "passive_ptr"},
+        {"name": "area_t", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_t", "type": "real", "role": "passive_ptr"},
+        {"name": "ice_conc_out", "type": "real", "role": "out"},
+        {"name": "ice_vol_out", "type": "real", "role": "out"},
+        {"name": "snow_vol_out", "type": "real", "role": "out"},
+        {"name": "T_ice_out", "type": "real", "role": "out"},
+        {"name": "dt", "type": "real", "role": "passive_scalar"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "n_ice", "type": "int", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

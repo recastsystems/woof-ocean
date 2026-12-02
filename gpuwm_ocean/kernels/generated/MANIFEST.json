@@ -1,0 +1,146 @@
+{
+  "what": "Tangent-linear and adjoint kernels generated from this package's forward kernels by gpuwm's cuda-ad-gen (revision in tools/GENERATOR.json). Regenerate with python tools/regen.py; tests/test_generated_pins.py fails when a forward source changes under them. The forward comments are not copied (the first lines name the source, its sha256 and its notice).",
+  "entries": [
+    {
+      "stem": "coupler_bulk_ly04",
+      "source": "coupler_bulk_ly04.cu",
+      "kernels": [
+        "coupler_bulk_ly04"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/coupler_bulk_ly04.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "coupler_ice_ocean_merge",
+      "source": "coupler_ice_ocean_merge.cu",
+      "kernels": [
+        "coupler_ice_ocean_merge"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/coupler_ice_ocean_merge.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "coupler_remap_csr",
+      "source": "coupler_remap_csr.cu",
+      "kernels": [
+        "coupler_remap_csr"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/coupler_remap_csr.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "ocean_baroclinic_mom",
+      "source": "ocean_baroclinic_mom.cu",
+      "kernels": [
+        "ocean_baroclinic_mom"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/ocean_baroclinic_mom.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "ocean_barotropic",
+      "source": "ocean_barotropic.cu",
+      "kernels": [
+        "ocean_bt_step_eta",
+        "ocean_bt_step_uv",
+        "ocean_bt_reconcile"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/ocean_barotropic.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "ocean_eos_hydrostatic",
+      "source": "ocean_eos_hydrostatic.cu",
+      "kernels": [
+        "ocean_eos_hydrostatic"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/ocean_eos_hydrostatic.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "ocean_kpp",
+      "source": "ocean_kpp.cu",
+      "kernels": [
+        "ocean_kpp_mixing"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/ocean_kpp.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "ocean_kpp_smooth",
+      "source": "smooth/ocean_kpp.cu",
+      "kernels": [
+        "ocean_kpp_mixing"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/smooth/ocean_kpp.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "source": "ocean_polar_filter.cu",
+      "stem": "ocean_polar_filter",
+      "kernels": [
+        "ocean_polar_filter_tracers",
+        "ocean_polar_filter_vel"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/ocean_polar_filter.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "ocean_tracer_adv_diff",
+      "source": "ocean_tracer_adv_diff.cu",
+      "kernels": [
+        "ocean_tracer_adv_horiz",
+        "ocean_tracer_vert_mix"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/ocean_tracer_adv_diff.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "ocean_tracer_adv_diff_smooth",
+      "source": "smooth/ocean_tracer_adv_diff.cu",
+      "kernels": [
+        "ocean_tracer_adv_horiz",
+        "ocean_tracer_vert_mix"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/smooth/ocean_tracer_adv_diff.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "seaice_advect",
+      "source": "seaice_advect.cu",
+      "kernels": [
+        "seaice_advect_ridge"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/seaice_advect.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "seaice_evp_momentum",
+      "source": "seaice_evp_momentum.cu",
+      "kernels": [
+        "seaice_evp_momentum"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/seaice_evp_momentum.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "seaice_evp_stress",
+      "source": "seaice_evp_stress.cu",
+      "kernels": [
+        "seaice_evp_stress"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/seaice_evp_stress.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "seaice_thermo_multilayer",
+      "source": "seaice_thermo_multilayer.cu",
+      "kernels": [
+        "seaice_thermo_multilayer"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/seaice_thermo_multilayer.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "seaice_thermo_multilayer_smooth",
+      "source": "smooth/seaice_thermo_multilayer.cu",
+      "kernels": [
+        "seaice_thermo_multilayer"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/smooth/seaice_thermo_multilayer.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    },
+    {
+      "stem": "slab_atm",
+      "source": "slab_atm.cu",
+      "kernels": [
+        "slab_atm_step"
+      ],
+      "notice": "generated from gpuwm_ocean/kernels/slab_atm.cu (Apache-2.0, this repository; written from published papers) and carries its notice"
+    }
+  ]
+}

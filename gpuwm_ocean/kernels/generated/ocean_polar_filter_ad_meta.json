@@ -1,0 +1,47 @@
+{
+  "source": "gpuwm_ocean/kernels/ocean_polar_filter.cu",
+  "source_sha256": "7e8958b573a699098d89ef2d901c04fd6ebe7cdb713acb4ae5f76111f7e4ce15",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "ocean_polar_filter_tracers",
+      "tl_name": "ocean_polar_filter_tracers_tl",
+      "ad_name": "ocean_polar_filter_tracers_ad",
+      "args": [
+        {"name": "T_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "S_in", "type": "real", "role": "in", "array_id": 1},
+        {"name": "H", "type": "real", "role": "passive_ptr"},
+        {"name": "eta", "type": "real", "role": "in", "array_id": 2},
+        {"name": "alpha_row", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_t", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_u", "type": "real", "role": "passive_ptr"},
+        {"name": "T_out", "type": "real", "role": "out"},
+        {"name": "S_out", "type": "real", "role": "out"},
+        {"name": "nz", "type": "int", "role": "passive_scalar"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    },
+    {
+      "name": "ocean_polar_filter_vel",
+      "tl_name": "ocean_polar_filter_vel_tl",
+      "ad_name": "ocean_polar_filter_vel_ad",
+      "args": [
+        {"name": "u_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "v_in", "type": "real", "role": "in", "array_id": 1},
+        {"name": "alpha_row", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_u", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_v", "type": "real", "role": "passive_ptr"},
+        {"name": "u_out", "type": "real", "role": "out"},
+        {"name": "v_out", "type": "real", "role": "out"},
+        {"name": "nz", "type": "int", "role": "passive_scalar"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,207 @@
+name: publish
+
+# Builds the release (source distribution, Linux manylinux_2_28 wheel, Windows win_amd64 wheel,
+# all through tools/build_release.py, as the wheel jobs of ci.yml do), tests the Linux wheel
+# installed alone, attaches the three files with SHA256SUMS to the GitHub release, and (only
+# when enabled, see THE PUBLISH SWITCH) uploads them to pypi.org as recast-woof-ocean.
+#
+# Triggers: a published GitHub release (tag vX.Y.Z), or workflow_dispatch with a version input
+# (X.Y.Z, must equal pyproject's version; builds the selected ref). Nothing fires on a push or
+# on a tag alone.
+#
+# PyPI trusted publisher binding (OIDC, no API token or secret is read):
+#   recastsystems / woof-ocean / publish.yml / pypi        PyPI project: recast-woof-ocean
+# Renaming this file, or renaming or dropping the `pypi` environment, breaks it.
+#
+# THE PUBLISH SWITCH: PyPI upload is off until the repository variable below is set.
+# The publish job runs only when the repository variable WOOF_OCEAN_PYPI is "true"
+# (Settings > Secrets and variables > Actions > Variables). Unset, this workflow builds, tests
+# and attaches the files to the GitHub release, and the publish job is skipped. Setting the
+# variable also needs the `pypi` environment and the PyPI pending publisher above.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build and publish, for example 0.1.0 (must match pyproject.toml)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-woof-ocean-${{ github.event.release.tag_name || inputs.version }}
+  cancel-in-progress: false
+
+env:
+  PYPI_PROJECT: recast-woof-ocean
+
+jobs:
+  linux:
+    # The source distribution and the Linux wheel built from it, in the manylinux_2_28 image;
+    # auditwheel gives the wheel its tag. Then the wheel, installed alone, passes the tests
+    # that need no card.
+    runs-on: ubuntu-24.04
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: version and name match pyproject
+        id: ver
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          PY=/opt/python/cp312-cp312/bin/python
+          if [ -n "$TAG" ]; then
+            case "$TAG" in v[0-9]*) ;; *) echo "tag $TAG is not vX.Y.Z"; exit 1 ;; esac
+            WANT="${TAG#v}"
+          else
+            WANT="$INPUT"
+          fi
+          HAVE=$($PY -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          NAME=$($PY -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["name"])')
+          [ "$WANT" = "$HAVE" ] || { echo "requested $WANT but pyproject.toml says $HAVE"; exit 1; }
+          [ "$NAME" = "$PYPI_PROJECT" ] || { echo "pyproject.toml names $NAME but this workflow publishes $PYPI_PROJECT"; exit 1; }
+          echo "version=$HAVE" >> "$GITHUB_OUTPUT"
+
+      - name: rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.94.0
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: build (sdist + manylinux_2_28 wheel; twine check)
+        run: |
+          /opt/python/cp312-cp312/bin/python -m pip install build auditwheel twine
+          /opt/python/cp312-cp312/bin/python tools/build_release.py --out dist-linux
+
+      - name: the wheel, installed alone, passes the tests that need no card
+        run: |
+          /opt/python/cp312-cp312/bin/python -m venv /tmp/v
+          /tmp/v/bin/python -m pip install "numpy>=2" pytest
+          /tmp/v/bin/python -m pip install --no-deps dist-linux/*.whl
+          mkdir /tmp/t && cp -r tests /tmp/t/ && cd /tmp/t && /tmp/v/bin/python -m pytest -m "not gpu" -q tests
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux
+          path: |
+            dist-linux/*.whl
+            dist-linux/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    # The win_amd64 wheel built from the Linux job's source distribution, so both wheels come
+    # from the bytes that are published (llvm-mingw linker pinned by sha256).
+    needs: linux
+    runs-on: ubuntu-24.04
+    env:
+      LLVM_MINGW: llvm-mingw-20261117-ucrt-ubuntu-22.04-x86_64
+      LLVM_MINGW_SHA256: e7a15a49a2ea95e9f3d8a9d0cfabe5052a4b10fb4777cc54de5a8c27b64bb701
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@1.94.0
+        with:
+          targets: x86_64-pc-windows-gnullvm
+      - name: linker
+        run: |
+          curl -sSfL -o llvm-mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/${LLVM_MINGW}.tar.xz"
+          echo "${LLVM_MINGW_SHA256}  llvm-mingw.tar.xz" | sha256sum -c -
+          tar -xJf llvm-mingw.tar.xz
+          echo "$PWD/${LLVM_MINGW}/bin" >> "$GITHUB_PATH"
+          echo "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux
+          path: dist-linux
+      - name: build (win_amd64 wheel from the same sdist; twine check)
+        run: |
+          python -m pip install build twine
+          python tools/build_release.py --out dist-windows --sdist dist-linux/*.tar.gz \
+            --plat win_amd64 --cargo-target x86_64-pc-windows-gnullvm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows
+          path: dist-windows/*.whl
+          if-no-files-found: error
+
+  dist:
+    # The three files in one folder with SHA256SUMS: what is attached and what is uploaded.
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-windows
+          path: dist
+      - name: SHA256SUMS
+        run: |
+          set -euo pipefail
+          ls -l dist
+          [ "$(ls dist | wc -l)" = 3 ] || { echo "expected sdist + two wheels"; exit 1; }
+          cd dist && sha256sum * | tee ../SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: |
+            dist/
+            SHA256SUMS
+          if-no-files-found: error
+
+  attach:
+    # Attaches the built files to the release vX.Y.Z (if that release exists).
+    needs: [linux, dist]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+      - name: attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.linux.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/* SHA256SUMS
+          else
+            echo "::warning::no release $TAG; files are in the run's dist artifact only"
+          fi
+
+  publish:
+    # PyPI upload: skipped unless vars.WOOF_OCEAN_PYPI == 'true'.
+    if: vars.WOOF_OCEAN_PYPI == 'true'
+    needs: dist
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/recast-woof-ocean/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+      - name: check files against SHA256SUMS
+        run: cd dist && sha256sum -c ../SHA256SUMS --strict
+      - name: publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+          attestations: true
+          print-hash: true

@@ -1,0 +1,20 @@
+{
+  "source": "gpuwm_ocean/kernels/coupler_remap_csr.cu",
+  "source_sha256": "806500e979fb1c5e2b24463b9799ecd7c03bf459ed60f7b92afc4dc11bdf80f5",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "coupler_remap_csr",
+      "tl_name": "coupler_remap_csr_tl",
+      "ad_name": "coupler_remap_csr_ad",
+      "args": [
+        {"name": "x_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "y_out", "type": "real", "role": "out"},
+        {"name": "weights", "type": "real", "role": "passive_ptr"},
+        {"name": "row_ptr", "type": "int", "role": "passive_ptr"},
+        {"name": "col_idx", "type": "int", "role": "passive_ptr"},
+        {"name": "n_rows", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

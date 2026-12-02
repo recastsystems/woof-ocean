@@ -1,0 +1,30 @@
+{
+  "source": "gpuwm_ocean/kernels/ocean_eos_hydrostatic.cu",
+  "source_sha256": "43c1a44c37fdb275acf52726e7f1275b1b2ef9745a1de9834eb5dc4114df26eb",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "ocean_eos_hydrostatic",
+      "tl_name": "ocean_eos_hydrostatic_tl",
+      "ad_name": "ocean_eos_hydrostatic_ad",
+      "args": [
+        {"name": "T", "type": "real", "role": "in", "array_id": 0},
+        {"name": "S", "type": "real", "role": "in", "array_id": 1},
+        {"name": "H", "type": "real", "role": "passive_ptr"},
+        {"name": "dz_frac", "type": "real", "role": "passive_ptr"},
+        {"name": "mask_t", "type": "real", "role": "passive_ptr"},
+        {"name": "rho", "type": "real", "role": "out"},
+        {"name": "drho_dT", "type": "real", "role": "out"},
+        {"name": "drho_dS", "type": "real", "role": "out"},
+        {"name": "phi_p", "type": "real", "role": "out"},
+        {"name": "nz", "type": "int", "role": "passive_scalar"},
+        {"name": "ny", "type": "int", "role": "passive_scalar"},
+        {"name": "nx", "type": "int", "role": "passive_scalar"},
+        {"name": "rho0", "type": "real", "role": "passive_scalar"},
+        {"name": "grav", "type": "real", "role": "passive_scalar"},
+        {"name": "j_offset", "type": "int", "role": "passive_scalar"},
+        {"name": "j_end", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

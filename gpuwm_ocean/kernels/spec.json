@@ -1,0 +1,164 @@
+{
+  "kernels": {
+    "coupler_bulk_ly04": {
+      "args": {
+        "mask_t": "passive"
+      }
+    },
+    "coupler_ice_ocean_merge": {
+      "args": {
+        "mask_t": "passive"
+      }
+    },
+    "coupler_remap_csr": {
+      "args": {
+        "weights": "passive"
+      }
+    },
+    "ocean_baroclinic_mom": {
+      "args": {
+        "H": "passive",
+        "dx_t": "passive",
+        "dx_v": "passive",
+        "dy_t": "passive",
+        "dz_frac": "passive",
+        "f_cor": "passive",
+        "face_u": "passive",
+        "face_v": "passive",
+        "face_z_u": "passive",
+        "face_z_v": "passive",
+        "mask_u": "passive",
+        "mask_v": "passive",
+        "strait_k_u": "passive",
+        "strait_k_v": "passive"
+      }
+    },
+    "ocean_bt_reconcile": {
+      "args": {
+        "H": "passive",
+        "dz_frac": "passive",
+        "face_u": "passive",
+        "face_v": "passive",
+        "face_z_u": "passive",
+        "face_z_v": "passive",
+        "mask_u": "passive",
+        "mask_v": "passive"
+      }
+    },
+    "ocean_bt_step_eta": {
+      "args": {
+        "area_t": "passive",
+        "dx_v": "passive",
+        "dy_t": "passive",
+        "face_u": "passive",
+        "face_v": "passive",
+        "mask_t": "passive"
+      }
+    },
+    "ocean_bt_step_uv": {
+      "args": {
+        "H": "passive",
+        "dx_t": "passive",
+        "dy_t": "passive",
+        "f_cor": "passive",
+        "face_u": "passive",
+        "face_v": "passive",
+        "mask_u": "passive",
+        "mask_v": "passive",
+        "strait_k_u": "passive",
+        "strait_k_v": "passive"
+      }
+    },
+    "ocean_eos_hydrostatic": {
+      "args": {
+        "H": "passive",
+        "dz_frac": "passive",
+        "mask_t": "passive"
+      }
+    },
+    "ocean_kpp_mixing": {
+      "args": {
+        "H": "passive",
+        "dz_frac": "passive",
+        "f_cor": "passive",
+        "mask_t": "passive"
+      }
+    },
+    "ocean_polar_filter_tracers": {
+      "args": {
+        "H": "passive",
+        "alpha_row": "passive",
+        "mask_t": "passive",
+        "mask_u": "passive"
+      }
+    },
+    "ocean_polar_filter_vel": {
+      "args": {
+        "alpha_row": "passive",
+        "mask_u": "passive",
+        "mask_v": "passive"
+      }
+    },
+    "ocean_tracer_adv_horiz": {
+      "args": {
+        "H": "passive",
+        "area_t": "passive",
+        "dx_t": "passive",
+        "dx_v": "passive",
+        "dy_t": "passive",
+        "dz_frac": "passive",
+        "face_u": "passive",
+        "face_v": "passive",
+        "face_z_u": "passive",
+        "face_z_v": "passive",
+        "mask_t": "passive",
+        "mask_u": "passive",
+        "mask_v": "passive"
+      }
+    },
+    "ocean_tracer_vert_mix": {
+      "args": {
+        "H": "passive",
+        "dz_frac": "passive",
+        "mask_t": "passive"
+      }
+    },
+    "seaice_advect_ridge": {
+      "args": {
+        "area_t": "passive",
+        "dx_t": "passive",
+        "dy_t": "passive",
+        "mask_t": "passive"
+      }
+    },
+    "seaice_evp_momentum": {
+      "args": {
+        "dx_t": "passive",
+        "dy_t": "passive",
+        "f_cor": "passive",
+        "mask_t": "passive"
+      }
+    },
+    "seaice_evp_stress": {
+      "args": {
+        "dx_t": "passive",
+        "dy_t": "passive",
+        "mask_t": "passive"
+      }
+    },
+    "seaice_thermo_multilayer": {
+      "args": {
+        "mask_t": "passive"
+      }
+    },
+    "slab_atm_step": {
+      "args": {
+        "T_eq_atm": "passive",
+        "q_eq_atm": "passive",
+        "u_eq_atm": "passive",
+        "v_eq_atm": "passive",
+        "wet_frac_atm": "passive"
+      }
+    }
+  }
+}

@@ -1,0 +1,142 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  cpu:
+    # Everything that needs no card: generated-kernel pins, mesh and grid, remap weights from the
+    # built program, the command line, the derivative-free import of the forward, public text.
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: programs
+        run: python tools/build_programs.py
+      - name: install (no card, no gpuwm needed for these tests)
+        run: |
+          python -m pip install "numpy>=2" pytest
+          python -m pip install --no-deps -e .
+      - name: tests
+        run: python -m pytest -m "not gpu" -q
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: python3 tools/build_programs.py --test
+
+  wheel:
+    # The release build (tools/build_release.py), Linux half: the sdist, the wheel built from it
+    # with the two programs, and auditwheel's manylinux_2_28 check and tag. PyPI refuses a plain
+    # linux_x86_64 wheel, and a wheel without the programs cannot build a grid. Then the wheel
+    # is installed alone and the tests that need no card run against it. It publishes nothing:
+    # the files stay with the workflow run.
+    runs-on: ubuntu-latest
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - name: rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.94.0
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: build
+        run: |
+          /opt/python/cp312-cp312/bin/python -m pip install build auditwheel twine
+          /opt/python/cp312-cp312/bin/python tools/build_release.py --out dist-linux
+      - name: the wheel, installed alone, passes the tests that need no card
+        run: |
+          /opt/python/cp312-cp312/bin/python -m venv /tmp/v
+          /tmp/v/bin/python -m pip install "numpy>=2" pytest
+          /tmp/v/bin/python -m pip install --no-deps dist-linux/*.whl
+          mkdir /tmp/t && cp -r tests /tmp/t/ && cd /tmp/t && /tmp/v/bin/python -m pytest -m "not gpu" -q tests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: dist-linux/
+
+  wheel-windows:
+    # The Windows half: the win_amd64 wheel built from the Linux job's source distribution, so
+    # both wheels come from the bytes that are published. The two programs are cross-built for
+    # x86_64-pc-windows-gnullvm with the llvm-mingw linker (pinned by sha256), the C runtime
+    # inside them; the build refuses a program that imports a library Windows does not provide.
+    needs: wheel
+    runs-on: ubuntu-latest
+    env:
+      LLVM_MINGW: llvm-mingw-20261117-ucrt-ubuntu-22.04-x86_64
+      LLVM_MINGW_SHA256: e7a15a49a2ea95e9f3d8a9d0cfabe5052a4b10fb4777cc54de5a8c27b64bb701
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@1.94.0
+        with:
+          targets: x86_64-pc-windows-gnullvm
+      - name: linker
+        run: |
+          curl -sSfL -o llvm-mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/${LLVM_MINGW}.tar.xz"
+          echo "${LLVM_MINGW_SHA256}  llvm-mingw.tar.xz" | sha256sum -c -
+          tar -xJf llvm-mingw.tar.xz
+          echo "$PWD/${LLVM_MINGW}/bin" >> "$GITHUB_PATH"
+          echo "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-linux
+          path: dist-linux
+      - name: build
+        run: |
+          python -m pip install build twine
+          python tools/build_release.py --out dist-windows --sdist dist-linux/*.tar.gz             --plat win_amd64 --cargo-target x86_64-pc-windows-gnullvm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist-windows/
+
+  wheel-windows-test:
+    # The Windows wheel, installed alone on Windows, passes the tests that need no card (the
+    # programs run there: the remap weights are built by the .exe).
+    needs: wheel-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: dist-windows
+      - name: the wheel, installed alone, passes the tests that need no card
+        shell: bash
+        run: |
+          python -m venv v
+          v/Scripts/python -m pip install "numpy>=2" pytest
+          v/Scripts/python -m pip install --no-deps dist-windows/*.whl
+          mkdir t && cp -r tests t/ && cd t && ../v/Scripts/python -m pytest -m "not gpu" -q tests
+
+  regen:
+    # The committed derivative kernels are what gpuwm's cuda-ad-gen writes from the forward
+    # kernels today. The generator is gpuwm's (tools/ad/cuda-ad-gen in the gpuwm source tree,
+    # at the revision tools/GENERATOR.json names); nothing is generated at run time.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: gpuwm source at the generator revision
+        run: |
+          REF=$(python -c "import json; print(json.load(open('tools/GENERATOR.json'))['source_ref'])")
+          REPO=$(python -c "import json; print(json.load(open('tools/GENERATOR.json'))['source_repository'])")
+          git clone --depth 1 --branch "$REF" "$REPO" gpuwm-src
+      - run: python tools/regen.py --gpuwm-src gpuwm-src --check

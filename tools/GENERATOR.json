@@ -1,0 +1,7 @@
+{
+  "what": "the generator that wrote gpuwm_ocean/kernels/generated: gpuwm cuda-ad-gen",
+  "crate": "tools/ad/cuda-ad-gen",
+  "source_repository": "https://github.com/recastsystems/arwen.git",
+  "source_ref": "v3.0.8",
+  "made_with": "gpuwm 3.0.8, tools/ad/cuda-ad-gen (the generator 3.0.8 carries; it no longer marks a derivative pointer __restrict__ unless the forward declared it, and takes output parameters by forwarding reference, which changed six of the 51 files: the KPP, smoothed-KPP and air-slab tangent-linear and adjoint); every generated file was regenerated with it and tools/regen.py --check passes against that source."
+}

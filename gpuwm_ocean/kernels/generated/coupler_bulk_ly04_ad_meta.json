@@ -1,0 +1,42 @@
+{
+  "source": "gpuwm_ocean/kernels/coupler_bulk_ly04.cu",
+  "source_sha256": "33099268ca7e4cf1c5ae4b6a177725b4aa747c53133b0533163f55512dd035f2",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "coupler_bulk_ly04",
+      "tl_name": "coupler_bulk_ly04_tl",
+      "ad_name": "coupler_bulk_ly04_ad",
+      "args": [
+        {"name": "T_atm", "type": "real", "role": "in", "array_id": 0},
+        {"name": "q_atm", "type": "real", "role": "in", "array_id": 1},
+        {"name": "u_atm", "type": "real", "role": "in", "array_id": 2},
+        {"name": "v_atm", "type": "real", "role": "in", "array_id": 3},
+        {"name": "p_atm", "type": "real", "role": "in", "array_id": 4},
+        {"name": "swdn", "type": "real", "role": "in", "array_id": 5},
+        {"name": "lwdn", "type": "real", "role": "in", "array_id": 6},
+        {"name": "precip", "type": "real", "role": "in", "array_id": 7},
+        {"name": "sst_c", "type": "real", "role": "in", "array_id": 8},
+        {"name": "u_ocn", "type": "real", "role": "in", "array_id": 9},
+        {"name": "v_ocn", "type": "real", "role": "in", "array_id": 10},
+        {"name": "tsfc_ice", "type": "real", "role": "in", "array_id": 11},
+        {"name": "u_ice", "type": "real", "role": "in", "array_id": 12},
+        {"name": "v_ice", "type": "real", "role": "in", "array_id": 13},
+        {"name": "mask_t", "type": "real", "role": "passive_ptr"},
+        {"name": "tau_x_ao", "type": "real", "role": "out"},
+        {"name": "tau_y_ao", "type": "real", "role": "out"},
+        {"name": "sh_ocn", "type": "real", "role": "out"},
+        {"name": "lh_ocn", "type": "real", "role": "out"},
+        {"name": "evap_ocn", "type": "real", "role": "out"},
+        {"name": "q_sw_ocn", "type": "real", "role": "out"},
+        {"name": "q_ns_ocn", "type": "real", "role": "out"},
+        {"name": "fw_ocn", "type": "real", "role": "out"},
+        {"name": "tau_x_ai", "type": "real", "role": "out"},
+        {"name": "tau_y_ai", "type": "real", "role": "out"},
+        {"name": "ch_ice", "type": "real", "role": "out"},
+        {"name": "snowfall", "type": "real", "role": "out"},
+        {"name": "n", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

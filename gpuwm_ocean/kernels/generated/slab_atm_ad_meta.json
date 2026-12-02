@@ -1,0 +1,40 @@
+{
+  "source": "gpuwm_ocean/kernels/slab_atm.cu",
+  "source_sha256": "98260f293ea06fad5ca24eed624ed7e86ca08228e8514024719d0aa46b99ee0f",
+  "scalar_type": "real",
+  "kernels": [
+    {
+      "name": "slab_atm_step",
+      "tl_name": "slab_atm_step_tl",
+      "ad_name": "slab_atm_step_ad",
+      "args": [
+        {"name": "T_atm_in", "type": "real", "role": "in", "array_id": 0},
+        {"name": "q_atm_in", "type": "real", "role": "in", "array_id": 1},
+        {"name": "u_atm_in", "type": "real", "role": "in", "array_id": 2},
+        {"name": "v_atm_in", "type": "real", "role": "in", "array_id": 3},
+        {"name": "T_sfc_atm", "type": "real", "role": "in", "array_id": 4},
+        {"name": "albedo_atm", "type": "real", "role": "in", "array_id": 5},
+        {"name": "sh_atm", "type": "real", "role": "in", "array_id": 6},
+        {"name": "lh_atm", "type": "real", "role": "in", "array_id": 7},
+        {"name": "taux_atm", "type": "real", "role": "in", "array_id": 8},
+        {"name": "tauy_atm", "type": "real", "role": "in", "array_id": 9},
+        {"name": "swdn_atm", "type": "real", "role": "in", "array_id": 10},
+        {"name": "lwdn_atm", "type": "real", "role": "in", "array_id": 11},
+        {"name": "T_eq_atm", "type": "real", "role": "passive_ptr"},
+        {"name": "q_eq_atm", "type": "real", "role": "passive_ptr"},
+        {"name": "u_eq_atm", "type": "real", "role": "passive_ptr"},
+        {"name": "v_eq_atm", "type": "real", "role": "passive_ptr"},
+        {"name": "wet_frac_atm", "type": "real", "role": "passive_ptr"},
+        {"name": "cells_on_cell", "type": "int", "role": "passive_ptr"},
+        {"name": "n_edges_on_cell", "type": "int", "role": "passive_ptr"},
+        {"name": "T_atm_out", "type": "real", "role": "out"},
+        {"name": "q_atm_out", "type": "real", "role": "out"},
+        {"name": "u_atm_out", "type": "real", "role": "out"},
+        {"name": "v_atm_out", "type": "real", "role": "out"},
+        {"name": "dt", "type": "real", "role": "passive_scalar"},
+        {"name": "n_cells", "type": "int", "role": "passive_scalar"},
+        {"name": "max_edges", "type": "int", "role": "passive_scalar"}
+      ]
+    }
+  ]
+}

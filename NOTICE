@@ -1,0 +1,52 @@
+gpuwm-ocean
+Copyright 2026 ArWen contributors
+
+This product is licensed under the Apache License, Version 2.0 (LICENSE).
+
+The ocean, sea-ice, coupler and air-slab kernels (gpuwm_ocean/kernels/*.cu) are written from
+published papers, cited in each file, and are not bitwise to MOM6, CICE or any other ocean or
+sea-ice model. No source code of another model is included.
+
+gpuwm_ocean/kernels/generated/ holds tangent-linear and adjoint kernels generated mechanically
+from the files above by gpuwm's cuda-ad-gen (the gpuwm package, Apache-2.0); they carry the
+same terms as the files they are generated from.
+
+The checkpoint schedule used for long adjoint windows is gpuwm.ad.revolve, written from
+Griewank, A. (1992), Optimization Methods and Software 1, 35-54, and Griewank, A. and
+Walther, A. (2000), ACM Transactions on Mathematical Software 26(1), 19-45.
+
+Data are not bundled. "gpuwm-ocean fetch" downloads, from NOAA, at the user's request:
+  - ETOPO 2022 15 Arc-Second Global Relief Model, 60 arc-second bed elevation. NOAA National
+    Centers for Environmental Information (2022), doi:10.25921/fd45-gt74.
+  - World Ocean Atlas 2023, temperature and salinity, 1 degree. Locarnini, R. A., et al. (2024)
+    and Reagan, J. R., et al. (2024), NOAA Atlas NESDIS 89 and 90; NOAA NCEI.
+  - NOAA Optimum Interpolation Sea Surface Temperature (OISST) v2.1. Huang, B., et al. (2021),
+    J. Climate 34, 2923-2939, doi:10.1175/JCLI-D-20-0166.1; NOAA NCEI.
+  - Global Forecast System (GFS) 1-degree forecasts, NOAA NCEP, from the NOAA Open Data
+    Dissemination program (s3://noaa-gfs-bdp-pds).
+NOAA data are US government works. Their use here implies no endorsement by NOAA.
+
+The wheels carry two programs built from rust/ (this package's own code, no external crates).
+THIRD-PARTY-NOTICES.md lists what a compiled program contains that is not ours (the Rust
+standard library, and on Windows the C runtime of the toolchain) and the licences of the
+packages pip installs beside this one.
+
+One data table is shipped, for the experimental river runoff (`init --runoff dai2017`, off by
+default): gpuwm_ocean/data/rivers-dai2017.tsv, derived from
+  - Dai, A. (2017, updated 2019). Dai and Trenberth Global River Flow and Continental Discharge
+    Dataset. NSF NCAR Geoscience Data Exchange, d551000, doi:10.5065/D6V69H1T (file
+    coastal-stns-Vol-monthly.updated-May2019.nc); Dai, A. and K. E. Trenberth (2002), J.
+    Hydrometeor. 3, 660-687; Dai, A., T. Qian, K. E. Trenberth and J. D. Milliman (2009), J.
+    Climate 22, 2773-2792.
+  It is licensed under the Creative Commons Attribution 4.0 International License
+  (https://creativecommons.org/licenses/by/4.0/). Changed from the source: each river's monthly
+  flow at its gauge averaged over the latest 30 years with data, times the source's mouth-to-gauge
+  ratio; tributaries listed with their confluence as mouth are marked (tools/make_rivers.py
+  rebuilds the table from the source file and states the rule).
+
+Opt-in data read at run time by the user (nothing of it is shipped), for `init --start rtofs`:
+- NOAA global Real-Time Ocean Forecast System (RTOFS) nowcast, NOAA Open Data Dissemination bucket
+  noaa-nws-rtofs-pds (US government work).
+- NOAA/NSIDC Climate Data Record of Passive Microwave Sea Ice Concentration, Version 6 (G02202):
+  Meier, W. N., Fetterer, F., Windnagel, A. K., Stewart, J. S. and Stafford, T. (2026), National
+  Snow and Ice Data Center, doi:10.7265/b18j-z797.
