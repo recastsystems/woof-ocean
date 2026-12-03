@@ -41,5 +41,6 @@ def test_init_takes_oisst_at_the_surface_by_default_and_rtofs_on_request():
 
 
 def test_the_woa_start_has_no_analysis_surface_to_keep(tmp_path):
+    pytest.importorskip("netCDF4")       # build_case opens netCDF4 before it reads the start
     with pytest.raises(SystemExit, match="surface"):
         C.build_case("2026-11-08", "1", tmp_path, tmp_path / "case", start="woa", surface="rtofs")

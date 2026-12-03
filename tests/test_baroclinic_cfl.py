@@ -4,9 +4,10 @@
 from pathlib import Path
 import re
 
+import gpuwm_ocean
 from gpuwm_ocean import params as P
 
-KERNELS = Path(__file__).resolve().parents[1] / "gpuwm_ocean" / "kernels"
+KERNELS = Path(gpuwm_ocean.__file__).resolve().parent / "kernels"     # the package's, checkout or wheel
 
 
 def test_baroclinic_viscosity_cfl_cap_2d_stable():

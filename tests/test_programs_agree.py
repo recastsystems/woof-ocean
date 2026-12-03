@@ -5,6 +5,8 @@ carry) and the release build's wheel check, which refuses a wheel whose programs
 import ast
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -17,6 +19,8 @@ def _const(path, name):
 
 
 def test_the_builder_setup_and_the_release_check_name_the_same_three_programs():
+    if not (ROOT / "tools" / "build_programs.py").is_file() or not (ROOT / "setup.py").is_file():
+        pytest.skip("needs a source checkout (tools/ and setup.py beside tests/)")
     crates = _const("tools/build_programs.py", "CRATES")
     setup = _const("setup.py", "PROGRAMS")
     release = _const("tools/build_release.py", "PROGRAMS")

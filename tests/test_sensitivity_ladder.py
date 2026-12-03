@@ -10,8 +10,12 @@ The numbers are the door's own on the real 1 degree case (3 steps exact, sst box
 2026): along the gradient the adjoint says 0.0150285922 per unit size of 0.1 K. On the program-9 case the four fixed
 sizes give central differences 0.0135937, 0.0146126, 0.0118065, 0.0150286 with 25 / 4 / 1 / 0 switches counted on both
 sides; at 1e-6 and 1e-7 the forward's central differences are 0.01502859288 and 0.01502859184 (5008bce, the same J to
-the last digit), within 4.2e-8 and 2.7e-8 of the adjoint."""
-from gpuwm.ad import gates as GA
+the last digit), within 4.2e-8 and 2.7e-8 of the adjoint.
+
+Every test here judges against gpuwm's first-order band (gpuwm.ad.gates), so without gpuwm the module skips."""
+import pytest
+
+GA = pytest.importorskip("gpuwm.ad.gates", reason="needs gpuwm (the band is gpuwm.ad.gates.FIRST_ORDER_BAND)")
 
 from gpuwm_ocean.ad.gates import RESOLVE_FACTOR, resolves
 from gpuwm_ocean.ad.sensitivity import (CHECK_EXTENSION_SIZES, CHECK_SIZES, CHECK_TOLERANCE, exact_tolerance,

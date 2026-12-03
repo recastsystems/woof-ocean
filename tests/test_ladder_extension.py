@@ -7,6 +7,8 @@ The fixed ladder's numbers are the release gate's one-step group:all:random of 5
 derivative 2267.9, counted KPP level changes at every size down to 1e-6 and none below, central / derivative 1.034,
 0.999998, 1.000000 at 1e-6, 3e-7, 1e-7, remainder 4.5e-8 at 1e-7 falling as h^2; computed floor 2.0e-11. Below the
 ladder the forward is the smooth one those last sizes show: J0 + D e + C2 e^2."""
+import pytest
+
 from gpuwm_ocean.ad import directions as D
 from gpuwm_ocean.ad.gates import EXTENSION_SIZES, RESOLVE_FACTOR, classify, extension_kept
 
@@ -33,7 +35,13 @@ def below(sizes):
     return jp, jm
 
 
+def needs_gpuwm():
+    """classify judges with gpuwm.ad.gates.taylor_test"""
+    pytest.importorskip("gpuwm.ad.gates", reason="needs gpuwm (classify judges with gpuwm.ad.gates)")
+
+
 def run(derivative, extended):
+    needs_gpuwm()
     jp, jm = ladder()
 
     def extend(ext):
@@ -70,6 +78,7 @@ def test_a_wrong_derivative_still_fails_on_the_extended_ladder():
 
 
 def test_a_pass_on_the_fixed_ladder_is_not_extended():
+    needs_gpuwm()
     jp, jm = below(LADDER)
 
     def extend(ext):

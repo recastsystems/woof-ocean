@@ -3,7 +3,9 @@
 """Regression test for signed-zero canonicalization in seaice_evp_stress."""
 from pathlib import Path
 
-KERNELS = Path(__file__).resolve().parents[1] / "gpuwm_ocean" / "kernels"
+import gpuwm_ocean
+
+KERNELS = Path(gpuwm_ocean.__file__).resolve().parent / "kernels"     # the package's, checkout or wheel
 
 
 def test_seaice_evp_stress_canonicalizes_signed_zero():

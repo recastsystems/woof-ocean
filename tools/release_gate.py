@@ -2,15 +2,19 @@
 # Copyright 2026 ArWen contributors
 """The release cut's card gate: the derivative checks at the release size, from the built wheel.
 
-    python tools/release_gate.py --out evidence/<version>/      (on the release card)
+    python tools/release_gate.py --out evidence/<version>/ --wheel dist/<the wheel>      (on the release card)
 
 Runs, with the gpuwm-ocean installed from the wheel being cut (never from this checkout):
+  0. the wheel installed alone, as CI's wheel jobs install it: a fresh environment with only numpy, pytest
+     and the wheel (``--no-deps``: no gpuwm, no extra), this repository's tests copied out beside it, and
+     pytest -m "not gpu". Every environment that runs the other stages has gpuwm, so only this stage sees
+     a test that needs gpuwm and does not skip without it. It needs no card;
   1. pytest -m gpu on this repository's tests (the small-size checks);
   2. gpuwm-ocean adjoint-test --grid idealized-5deg --spinup-steps 1440 --windows 1,6 --release;
   3. gpuwm-ocean adjoint-test --case CASE --spinup-steps 96 --windows 1,6 --release, when
      --case names a real-Earth 1-degree case built with gpuwm-ocean init (the release record
      uses 2026-11-08);
-and writes each receipt and a summary. ``--stages`` runs a part (``cards``, ``5deg``, ``real``) and adds it to
+and writes each receipt and a summary. ``--stages`` runs a part (``alone``, ``cards``, ``5deg``, ``real``) and adds it to
 the summary already in ``--out``, so each part can take its own card lease (the release cut's steps book the
 real 1-degree part at 24,000 MiB with ``CUPY_GPU_MEMORY_LIMIT`` set: CuPy's pool otherwise grows into whatever
 the card has free). Each part's card peak, sampled from nvidia-smi every 5 s, goes into the summary. It refuses the cut when G1, G2 (whole model or any
@@ -23,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -102,25 +107,55 @@ def run(cmd, peak: dict | None = None):
     return p.wait()
 
 
+def alone(root: Path, wheel: Path) -> dict:
+    """Stage 0: the wheel installed alone (no gpuwm), the tests that need no card, as CI's wheel jobs run them."""
+    import tempfile
+    import venv
+    work = Path(tempfile.mkdtemp(prefix="gpuwm-ocean-alone-"))
+    try:
+        venv.create(work / "v", with_pip=True)
+        py = str(work / "v" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
+        for cmd in ([py, "-m", "pip", "install", "-q", "numpy>=2", "pytest"],
+                    [py, "-m", "pip", "install", "-q", "--no-deps", str(wheel)]):
+            if run(cmd) != 0:
+                return {"rc": 1, "why": "install failed: " + " ".join(cmd[3:])}
+        if subprocess.run([py, "-c", "import gpuwm"], capture_output=True).returncode == 0:
+            return {"rc": 1, "why": "gpuwm is importable in the fresh environment: the stage would not test its absence"}
+        shutil.copytree(root / "tests", work / "t" / "tests", ignore=shutil.ignore_patterns("__pycache__"))
+        cmd = [py, "-m", "pytest", "-m", "not gpu", "-q", "-p", "no:cacheprovider", "tests"]
+        print("+", " ".join(cmd), flush=True)
+        return {"rc": subprocess.run(cmd, cwd=work / "t").returncode, "wheel": wheel.name}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", required=True)
     ap.add_argument("--case", help="a real-Earth 1-degree case folder")
     ap.add_argument("--data", help="remap cache folder")
-    ap.add_argument("--stages", default="cards,5deg,real",
-                    help="comma list of cards (pytest -m gpu), 5deg, real (needs --case); default all three")
+    ap.add_argument("--wheel", help="the wheel being cut (stage alone installs it into a fresh environment)")
+    ap.add_argument("--stages", default="alone,cards,5deg,real",
+                    help="comma list of alone (needs --wheel; no card), cards (pytest -m gpu), 5deg, real "
+                         "(needs --case); default all four")
     args = ap.parse_args(argv)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     root = Path(__file__).resolve().parents[1]
     stages = [x.strip() for x in args.stages.split(",") if x.strip()]
-    if any(x not in ("cards", "5deg", "real") for x in stages):
-        ap.error("--stages takes cards, 5deg and real")
+    if any(x not in ("alone", "cards", "5deg", "real") for x in stages):
+        ap.error("--stages takes alone, cards, 5deg and real")
+    if "alone" in stages and not (args.wheel and Path(args.wheel).is_file()):
+        ap.error("--stages alone needs --wheel, the wheel being cut")
     old = json.loads((out / "release-gate.json").read_text()) if (out / "release-gate.json").exists() else {}
     summary = {k: v for k, v in old.items() if k not in ("failures", "stages_run")}
     failures = [f for f in old.get("failures", []) if not any(f.startswith(n) for n in (
-        ["pytest -m gpu"] * ("cards" in stages) + ["idealized-5deg"] * ("5deg" in stages)
-        + ["real-1deg"] * ("real" in stages)))]
+        ["installed alone"] * ("alone" in stages) + ["pytest -m gpu"] * ("cards" in stages)
+        + ["idealized-5deg"] * ("5deg" in stages) + ["real-1deg"] * ("real" in stages)))]
+    if "alone" in stages:
+        summary["alone"] = alone(root, Path(args.wheel).resolve())
+        if summary["alone"]["rc"] != 0:
+            failures.append("installed alone (no gpuwm): pytest -m 'not gpu'")
     if "cards" in stages:
         pk: dict = {}
         rc = run([sys.executable, "-m", "pytest", "-m", "gpu", "-q", str(root / "tests")], pk)

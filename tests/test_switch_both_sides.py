@@ -8,6 +8,7 @@ switches down to 1e-4 and none below, while the - side changes the KPP level of 
 93.5 W) at 3e-6, 1e-5 and 3e-5 (hbl 7.61 m -> 4.40 / 3.62 / 2.31 m at the window's end), which the + side count
 never saw."""
 import numpy as np
+import pytest
 
 from gpuwm_ocean.ad import directions as D
 from gpuwm_ocean.ad.gates import classify
@@ -47,7 +48,8 @@ J0 = 9598.71
 
 
 def receipt(derivative):
-    jp = [J0 + e * DER + r for e, r in zip(SIZES, REMAINDERS)]
+    pytest.importorskip("gpuwm.ad.gates", reason="needs gpuwm (classify judges with gpuwm.ad.gates)")
+    jp =[J0 + e * DER + r for e, r in zip(SIZES, REMAINDERS)]
     jm = [p - 2.0 * e * c for p, e, c in zip(jp, SIZES, CENTRAL)]
     sw = [p + m for p, m in zip(PLUS_SIDE, MINUS_SIDE)]
     return classify(J0, jp, jm, SIZES, derivative, floor=FLOOR, switches=sw, held=False,

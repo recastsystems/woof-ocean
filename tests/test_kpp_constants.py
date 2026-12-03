@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
-KERNELS = Path(__file__).resolve().parents[1] / "gpuwm_ocean" / "kernels"
+import gpuwm_ocean
+
+KERNELS = Path(gpuwm_ocean.__file__).resolve().parent / "kernels"     # the package's, checkout or wheel
 KAPPA, EPS, RI_C, C_S, BETA_T, C_V, C_STAR = 0.4, 0.1, 0.3, 98.96, -0.2, 1.6, 10.0
 
 

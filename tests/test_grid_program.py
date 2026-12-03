@@ -15,6 +15,14 @@ import pytest
 from gpuwm_ocean import grid as G
 
 
+def _bathy_source() -> str:
+    from pathlib import Path
+    p = Path(__file__).resolve().parents[1] / "rust" / "bathy" / "src" / "main.rs"
+    if not p.is_file():
+        pytest.skip("needs a source checkout (rust/ beside tests/)")
+    return p.read_text(encoding="utf-8")
+
+
 def _case(tmp, magic, rep=None):
     ny, nx, nz = 4, 8, 3
     rng = np.random.default_rng(0)
@@ -44,7 +52,7 @@ def test_the_grid_program_and_its_floor_agree_between_rust_and_python():
     from pathlib import Path
     from gpuwm_ocean.cli import build_parser
     from gpuwm_ocean.data.case import build_case
-    src = (Path(__file__).resolve().parents[1] / "rust" / "bathy" / "src" / "main.rs").read_text(encoding="utf-8")
+    src = _bathy_source()
     assert int(re.search(r"const GRID_PROGRAM: u32 = (\d+);", src).group(1)) == G.GRID_PROGRAM
     assert float(re.search(r"const H_MIN_M: f64 = ([0-9.]+);", src).group(1)) == G.H_MIN_M
     assert re.search(r"let mut h_min = H_MIN_M;", src)
@@ -64,7 +72,7 @@ def test_the_slope_limits_agree_between_rust_and_python():
     from pathlib import Path
     from gpuwm_ocean.cli import build_parser
     from gpuwm_ocean.data import case as C
-    src = (Path(__file__).resolve().parents[1] / "rust" / "bathy" / "src" / "main.rs").read_text(encoding="utf-8")
+    src = _bathy_source()
     num = lambda name: float(re.search(rf"const {name}: f64 = ([0-9.]+);", src).group(1))  # noqa: E731
     assert G.RX0_OFF_SHELF == {"1": num("RX0_DEEP"), "0.5": num("RX0_DEEP"), "0.25": num("RX0_DEEP_025")}
     assert G.RX0_OFF_SHELF == {"1": 0.20, "0.5": 0.20, "0.25": 0.10}
