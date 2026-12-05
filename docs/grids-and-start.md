@@ -21,7 +21,7 @@ pressure steps use `dz_frac[k] H` (a linear free surface).
 | `idealized-5deg` | 36 x 72 x 12 | 1,800 s | 82 S to 82 N, rectangular continents, analytic sea floor 300 to 4,500 m, analytic start, perpetual 15 January. A test grid. |
 | `idealized-1deg` | 180 x 360 x 20 | 1,800 s | the same at 1 degree |
 | real, `--res 1` | 180 x 360 x 30 | 900 s | 40,283 wet cells on 2026-11-08 (the Mediterranean, Black and Red Seas in) |
-| real, `--res 0.5` | 360 x 720 x 30 | | **refused by name in 0.1.0** (the Sumatra slope current, below) |
+| real, `--res 0.5` | 360 x 720 x 30 | | **refused by name in 0.1.0 and 0.1.1** (the Sumatra slope current, below) |
 | real, `--res 0.25` | 720 x 1440 x 30 | 600 s (the step limit, below) | 640,948 wet cells on 2026-11-08 (the Mediterranean and the Black Sea in); sea floor smoothed to rx0 0.10 (below) |
 
 **0.25 degree and the slope limit; 0.5 degree refused.** With the 30 stretched levels the deepest levels of a
@@ -30,7 +30,7 @@ the steep Sumatra slope off Simeulue grew day by day into a fast current. So off
 resolution, 0.10 at 0.25 degree and 0.20 at 1 and 0.5 degree, and on the shelves it is 0.35 at every resolution
 (step 7). At 0.5 degree, at 0.20, the same current grows along the Sumatra margin, and both cures tried (rx0 0.10,
 or a deeper-water limit) cost the deep basins or the slopes elsewhere, so **0.5 degree is refused by name in
-0.1.0.**
+0.1.0 and 0.1.1.**
 
 **The step limit.** Each grid has a step limit: a Courant number of 0.5 for a 2.5 m/s current
 across its narrowest wet cell (`gpuwm_ocean.model.step_limit`). At 0.25 degree it is 786 s

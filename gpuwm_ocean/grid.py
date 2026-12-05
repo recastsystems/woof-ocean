@@ -223,10 +223,10 @@ def check_grid_program(path) -> None:
 
 #: resolutions this release refuses, by name (degrees -> the one line it says)
 REFUSED_RES: dict = {0.5: (
-    "0.5 degree is not in gpuwm-ocean 0.1.0: below 500 m on the steep Sumatra slope a current grows along "
+    "0.5 degree is not in this release of gpuwm-ocean: below 500 m on the steep Sumatra slope a current grows along "
     "the whole margin (about 1,500 km of it at 1 to 1.34 m/s by day 15 of a run from the 2026-11-08 RTOFS "
     "start, still growing about 0.1 m/s a day; the slope limit that stops it at 0.25 degree shoals the "
-    "Mediterranean at 0.5); it comes in 0.1.1. Use --res 1 or 0.25.")}
+    "Mediterranean at 0.5). Use --res 1 or 0.25.")}
 
 
 def refuse_res(res_deg: float) -> None:

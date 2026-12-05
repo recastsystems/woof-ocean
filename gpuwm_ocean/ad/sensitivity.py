@@ -370,7 +370,7 @@ def sensitivity(spec: dict, *, steps: int, response: str = "sst", region=(35.0, 
         log(f"sensitivity: {steps} steps is longer than the {CHECKED_WINDOW_STEPS}-step windows whose maps "
             "have held the finite-difference check; over longer windows the tangent-linear model grows "
             "much faster than the model's own response (docs/adjoint.md), and the check below decides")
-    model = build_model(spec)
+    model = build_model(spec, fast=False)   # the forward the derivatives are of
     out = Path(out_dir or ".")
     out.mkdir(parents=True, exist_ok=True)
     s = model.initial_state()

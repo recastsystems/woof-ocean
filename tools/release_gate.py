@@ -9,7 +9,9 @@ Runs, with the gpuwm-ocean installed from the wheel being cut (never from this c
      and the wheel (``--no-deps``: no gpuwm, no extra), this repository's tests copied out beside it, and
      pytest -m "not gpu". Every environment that runs the other stages has gpuwm, so only this stage sees
      a test that needs gpuwm and does not skip without it. It needs no card;
-  1. pytest -m gpu on this repository's tests (the small-size checks);
+  1. pytest -m gpu on this repository's tests (the small-size checks); with --case, the fast forward path's
+     kernel tests (tests/test_fast_kernels.py) once more on that case (GPUWM_OCEAN_TEST_CASE): its narrowed
+     straits, shelf columns and sea ice reach branches the 5 degree test grid does not;
   2. gpuwm-ocean adjoint-test --grid idealized-5deg --spinup-steps 1440 --windows 1,6 --release;
   3. gpuwm-ocean adjoint-test --case CASE --spinup-steps 96 --windows 1,6 --release, when
      --case names a real-Earth 1-degree case built with gpuwm-ocean init (the release record
@@ -37,6 +39,10 @@ import time
 
 #: the section of docs/adjoint.md that must name every G3 fail over a window longer than one step
 SCOPED_OUT_HEADING = "### Scoped out: G3 fails over longer windows"
+
+#: the environment variable that points the kernel tests at a real case, and the tests that read it
+TEST_CASE_ENV = "GPUWM_OCEAN_TEST_CASE"
+REAL_CASE_TESTS = ("tests/test_fast_kernels.py",)
 
 
 def scoped_out_names(root: Path) -> str:
@@ -82,11 +88,11 @@ def _tree(pid: int) -> set[int]:
     return out
 
 
-def run(cmd, peak: dict | None = None):
-    """Run ``cmd``; with ``peak``, sample the card memory its process tree holds (nvidia-smi, every 5 s)
-    into ``peak["card_peak_mib"]`` (None when nvidia-smi is not there)."""
+def run(cmd, peak: dict | None = None, env: dict | None = None):
+    """Run ``cmd`` (in ``env`` when given); with ``peak``, sample the card memory its process tree holds
+    (nvidia-smi, every 5 s) into ``peak["card_peak_mib"]`` (None when nvidia-smi is not there)."""
     print("+", " ".join(cmd), flush=True)
-    p = subprocess.Popen(cmd)
+    p = subprocess.Popen(cmd, env=env)
     if peak is not None:
         peak["card_peak_mib"] = None
         smi = shutil.which("nvidia-smi")
@@ -136,7 +142,8 @@ def main(argv=None) -> int:
     ap.add_argument("--data", help="remap cache folder")
     ap.add_argument("--wheel", help="the wheel being cut (stage alone installs it into a fresh environment)")
     ap.add_argument("--stages", default="alone,cards,5deg,real",
-                    help="comma list of alone (needs --wheel; no card), cards (pytest -m gpu), 5deg, real "
+                    help="comma list of alone (needs --wheel; no card), cards (pytest -m gpu; with --case also the "
+                         "fast kernels' tests on that case), 5deg, real "
                          "(needs --case); default all four")
     args = ap.parse_args(argv)
     out = Path(args.out)
@@ -162,6 +169,14 @@ def main(argv=None) -> int:
         summary["cards"] = {"rc": rc, **pk}
         if rc != 0:
             failures.append("pytest -m gpu")
+        if args.case:
+            pk = {}
+            case = str(Path(args.case).resolve())
+            rc = run([sys.executable, "-m", "pytest", "-m", "gpu", "-q", *(str(root / t) for t in REAL_CASE_TESTS)],
+                     pk, env={**os.environ, TEST_CASE_ENV: case})
+            summary["cards_real_case"] = {"rc": rc, "case": case, "tests": list(REAL_CASE_TESTS), **pk}
+            if rc != 0:
+                failures.append(f"pytest -m gpu on the real case: {', '.join(REAL_CASE_TESTS)}")
     jobs = []
     if "5deg" in stages:
         jobs.append(("idealized-5deg", ["--grid", "idealized-5deg", "--spinup-steps", "1440"]))

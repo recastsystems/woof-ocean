@@ -46,7 +46,8 @@ def test_generated_headers_pin_the_forward_source():
 
 
 def test_forward_kernel_files_carry_the_notice():
-    for f in sorted(KERNEL_DIR.glob("*.cu")) + sorted((KERNEL_DIR / "smooth").glob("*.cu")):
+    for f in (sorted(KERNEL_DIR.glob("*.cu")) + sorted((KERNEL_DIR / "smooth").glob("*.cu"))
+              + sorted((KERNEL_DIR / "fast").glob("*.cu"))):
         head = f.read_text().splitlines()[:3]
         assert head[0] == "// SPDX-License-Identifier: Apache-2.0", f
         assert head[1] == "// Copyright 2026 ArWen contributors", f

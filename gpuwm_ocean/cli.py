@@ -10,7 +10,15 @@
     gpuwm-ocean run --case case1 --days 1 --out run1 --maps
     gpuwm-ocean real --date 2026-11-08 --days 30 --out month1      (fetch, build, run, maps)
 
-Experimental opt-ins (all off by default; a default run is byte for byte the release):
+The forward: run and real take the fast forward path (fused float64 kernels and CUDA graphs),
+the default since 0.1.1 (docs/options.md):
+    GPUWM_OCEAN_FAST=0        (environment) run and real take the reference kernels, the
+                              forward of 0.1.0; the forecast differs from the default at round-off
+    --strict, --smooth-forward
+                              take the reference kernels by themselves (one line on stderr
+                              says so); GPUWM_OCEAN_FAST=1 with either is refused by name
+
+Experimental opt-ins (all off by default):
     --param NAME=VALUE        a named model parameter (gpuwm-ocean params lists them)
     --tuned                   every parameter at its 'tuned' value (see docs/options.md)
     --regularise limiter,ice_ramps
@@ -155,6 +163,30 @@ def _check_precision(args):
         raise SystemExit(2)
 
 
+def _check_fast(args):
+    """Before any card work: GPUWM_OCEAN_FAST must be readable; asking for the fast forward path
+    with --strict or --smooth-forward is refused by name; and when either selects the reference
+    kernels by itself, one line on stderr says so."""
+    from . import fast_forward as F
+    try:
+        a = F.asked()
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        raise SystemExit(2) from None
+    strict = getattr(args, "strict", False)
+    smooth = getattr(args, "smooth_forward", False)
+    if a and strict:
+        print(F.STRICT_REFUSAL, file=sys.stderr)
+        raise SystemExit(2)
+    if a and smooth:
+        print(F.SMOOTH_REFUSAL, file=sys.stderr)
+        raise SystemExit(2)
+    if a is None and strict:
+        print(F.STRICT_NOTE, file=sys.stderr)
+    elif a is None and smooth:
+        print(F.SMOOTH_NOTE, file=sys.stderr)
+
+
 def case_date(model):
     """The real case's date (``case.json``), or None on the idealized grids."""
     case = getattr(model, "case_dir", None)
@@ -165,6 +197,7 @@ def case_date(model):
 
 def cmd_run(args) -> int:
     _check_precision(args)
+    _check_fast(args)
     _check_case(args)
     _need_card()
     from .ad.spec import build_model
@@ -280,6 +313,7 @@ def cmd_params(args) -> int:
 def cmd_real(args) -> int:
     """Fetch the public inputs, build the case, run it, draw maps along the way."""
     _check_precision(args)
+    _check_fast(args)
     _need_card()          # before a gigabyte of downloads, not after
     from .grid import refuse_res
     refuse_res(float(args.res))

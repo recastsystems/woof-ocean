@@ -64,9 +64,13 @@ def test_runoff_off_runs_no_runoff_operation_and_the_same_forecast():
     b = CoupledOceanIce.idealized("idealized-5deg", runoff="off")
     assert not a.runoff_on and not b.runoff_on and a.config()["runoff"] is None
     ea, rec = a.run(a.initial_state(), 4, record=True)
-    eb, _ = b.run(b.initial_state(), 4)
+    eb, _ = b.run(b.initial_state(), 4, fast=False)     # the recorded run's kernels, unrecorded
     assert len(rec.ops) == len(b.run(b.initial_state(), 4, record=True)[1].ops)
     assert state_hash(a.to_host(ea)) == state_hash(b.to_host(eb))
+    # and the default forward (the fast path) is the same with the rivers named off
+    fa, _ = a.run(a.initial_state(), 4)
+    fb, _ = b.run(b.initial_state(), 4)
+    assert state_hash(a.to_host(fa)) == state_hash(b.to_host(fb))
 
 
 @pytest.mark.gpu

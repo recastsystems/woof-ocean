@@ -3,6 +3,7 @@
 """The release rule on a made-up receipt: a G3 fail over one step blocks; a fail over a longer
 window blocks only until docs/adjoint.md names it."""
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -53,3 +54,40 @@ def test_a_longer_window_holds_within_its_ordering_spread_and_not_beyond():
     r["G2_window"][6] = {"relative": 3.0e-6, "ordering_spread": 2.7e-10, "holds": False}
     v = verdict(r)
     assert not v["G2_whole_model_longer_windows"][6]["holds"] and not v["all"]
+
+
+def _gate():
+    if not (ROOT / "tools" / "release_gate.py").is_file():
+        pytest.skip("needs a source checkout (tools/ beside tests/)")
+    spec = importlib.util.spec_from_file_location("release_gate", ROOT / "tools" / "release_gate.py")
+    rg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rg)
+    return rg
+
+
+@pytest.mark.parametrize("with_case", [False, True])
+def test_the_cards_stage_runs_the_fast_kernel_tests_on_the_real_case_it_is_given(tmp_path, monkeypatch, with_case):
+    """The 5 degree test grid has no narrowed strait and no shelf column, so the gate's cards stage
+    also runs the fast kernels' tests on the real case when it has one; a failure there fails it."""
+    rg = _gate()
+    calls = []
+
+    def fake_run(cmd, peak=None, env=None):
+        calls.append((cmd, env))
+        return 1 if (env or {}).get(rg.TEST_CASE_ENV) else 0
+    monkeypatch.setattr(rg, "run", fake_run)
+    case = tmp_path / "c1"
+    case.mkdir()
+    argv = ["--out", str(tmp_path / "out"), "--stages", "cards"] + (["--case", str(case)] if with_case else [])
+    rc = rg.main(argv)
+    assert "pytest" in calls[0][0] and calls[0][1] is None
+    if not with_case:
+        assert rc == 0 and len(calls) == 1
+        return
+    assert rc == 1 and len(calls) == 2
+    cmd, env = calls[1]
+    assert env[rg.TEST_CASE_ENV] == str(case.resolve())
+    assert [c for c in cmd if c.endswith(".py")] == [str(ROOT / t) for t in rg.REAL_CASE_TESTS]
+    assert all((ROOT / t).is_file() for t in rg.REAL_CASE_TESTS)
+    summary = json.loads((tmp_path / "out" / "release-gate.json").read_text())
+    assert any(f.startswith("pytest -m gpu on the real case") for f in summary["failures"])

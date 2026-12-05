@@ -45,6 +45,16 @@ gpuwm-ocean real --date 2026-11-08 --res 1 --days 30 --out month1
 (or step by step: `gpuwm-ocean fetch`, `gpuwm-ocean init`, `gpuwm-ocean run --case`). NOAA data are downloaded only when a command asks for them; none is bundled (see
 NOTICE).
 
+Since 0.1.1, `run` and `real` step the model with the fast forward path: fused float64
+kernels launched as CUDA graphs. Against the reference kernels (the forward of 0.1.0) the
+forecast differs at round-off, about as far as a one-ulp change of the starting temperature
+moves it. On a 16 GB sm_120 card the real 1 degree case of 2026-11-08 took 6.5 ms a step
+against 22.1 ms (3.4 times), and the real 0.25 degree case 75 ms against 240 ms (3.2 times).
+`GPUWM_OCEAN_FAST=0` runs the reference kernels. `--strict` and `--smooth-forward` take the
+reference kernels by themselves and say so in one line; `adjoint-test`, `sensitivity` and every
+recorded run use them, so a gradient is the reference kernels'. docs/options.md has the
+measurements.
+
 - docs/install.md: what it needs, installing from a wheel or from source, checking an
   installation, a machine with no network.
 - docs/grids-and-start.md: the grids, how a real-Earth grid and start are made from public
@@ -53,8 +63,10 @@ NOTICE).
 - docs/adjoint-guide.md: taking a gradient: exact or held mixing, which windows hold, how a
   map is checked, the Python calls, memory and checkpoints.
 - docs/adjoint.md: what is differentiated, the checks and their results, and the limits.
-- docs/options.md: experimental opt-ins, all off by default: named model parameters,
-  smoothed kernels for the derivative, and what is refused by name (float32).
+- docs/options.md: the forward (the fast forward path, the default, and the way back to the
+  reference kernels, `GPUWM_OCEAN_FAST=0`), then experimental opt-ins, all off by default:
+  named model parameters, smoothed kernels for the derivative, and what is refused by name
+  (float32).
 - docs/coupling.md: the coupling interface for an outside atmosphere (fluxes in, state out,
   one conservative remap).
 

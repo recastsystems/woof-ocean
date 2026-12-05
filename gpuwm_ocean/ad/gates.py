@@ -286,12 +286,17 @@ def adjoint_test(spec: dict, *, spinup_steps: int = 48, windows=(1, 6), release:
     from ..runtime import check_mode
     lin = {"mixing": check_mode("mixing", mixing), "frazil": check_mode("frazil", frazil)}
     t_start = time.time()
-    model = build_model(spec)
+    model = build_model(spec, fast=False)   # the forward the derivatives are of
     rec = {"what": "gpuwm-ocean adjoint-test", "spec": spec, "config": model.config(),
            "environment": environment(), "spinup_steps": spinup_steps, "windows": list(windows),
            "release_size": release,
            "linearization": {**lin, "approximate": "held" in lin.values()}}
     log(f"adjoint-test: {json.dumps(model.config())}")
+    from .. import fast_forward as F
+    if F.env_on():
+        # the fast path is for forecasts: the checks' forward runs are always the reference kernels
+        rec["fast_forward"] = F.NOT_FOR_DERIVATIVES
+        log(f"adjoint-test: {F.NOT_FOR_DERIVATIVES}")
     s0 = model.initial_state()
     spun, _ = model.run(s0, spinup_steps)
     base = model.to_host(spun)

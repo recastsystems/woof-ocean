@@ -11,7 +11,8 @@ def test_forward_is_finite_and_recording_changes_nothing(tmp_path):
     from gpuwm_ocean.model import CoupledOceanIce, budgets
     m = CoupledOceanIce.idealized("idealized-5deg", data_dir=tmp_path)
     s0 = m.initial_state()
-    a, _ = m.run(s0, 4)
+    # a recorded run takes the reference kernels: unrecorded, they give the same bytes
+    a, _ = m.run(s0, 4, fast=False)
     b, rec = m.run(s0, 4, record=True)
     assert budgets(m, a)["finite"]
     ha, hb = m.to_host(a), m.to_host(b)
@@ -19,6 +20,9 @@ def test_forward_is_finite_and_recording_changes_nothing(tmp_path):
         for k in ha[g]:
             assert ha[g][k].tobytes() == hb[g][k].tobytes(), (g, k)
     assert len(rec) > 0
+    # the default forward (the fast path) is finite too
+    f, _ = m.run(s0, 4)
+    assert budgets(m, f)["finite"]
 
 
 def test_gates_small(tmp_path):

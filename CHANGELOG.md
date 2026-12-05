@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.1.1
+
+Changed
+- The default forward is the fast forward path: `run` and `real` (and a Python model's unrecorded runs) step with
+  fused float64 ocean and sea-ice kernels launched from fixed buffers as CUDA graphs. The equations are unchanged;
+  the order of the float64 operations changed, so values differ from 0.1.0's at round-off, as far as a one-ulp
+  change of the starting temperature moves them (docs/options.md gives the measured size at each lead). On the
+  real 1 degree case of 2026-11-08 (wet cells, the default against `GPUWM_OCEAN_FAST=0`): after one step the
+  ocean temperature differs by at most 5.4e-13 K, and 3.6 million of the state's 9.0 million float64 values
+  differ, none by more than 2.5e-13 of its field's largest value; after 30 days by 3.0e-3 K rms and 0.51 K at
+  most, where a one-ulp change of the starting temperature gives 3.2e-3 K and 0.56 K.
+  On a 16 GB sm_120 card held alone (real cases of 2026-11-08, best of three timed runs): 1 degree, 22.1 to
+  6.5 ms a step (3.4 times); 0.25 degree, 240 to 75 ms a step (3.2 times).
+  `GPUWM_OCEAN_FAST=0` (Python `fast=False`) runs the reference kernels, the forward of 0.1.0. `--strict` and
+  `--smooth-forward` take the reference kernels by themselves and say so in one line on stderr; asking for the
+  fast path with either (`GPUWM_OCEAN_FAST=1`) is refused by name. Recorded runs, the tangent-linear, the adjoint
+  and their checks always run the reference kernels, so a gradient is theirs. A run's record names its forward
+  (`config.forward`).
+- The coupled step's sums of several arrays (the mean ice-ocean stress over the EVP subcycles, the mean barotropic
+  transports over the substeps, the rivers joining the freshwater flux, the ocean's basal heat correction, and the
+  coupling interface's sums) each take one launch instead of one per term, bit for bit as before: with the
+  reference kernels, on the real 1 degree case the end state of a 2-day run equals 0.1.0's in default and strict
+  numerics. On a 16 GB sm_120 card held alone, a step of the reference kernels went from 22.28 to 22.09 ms at
+  1 degree and from 241.7 to 240.4 ms at 0.25 degree (real cases of 2026-11-08; the middle of three interleaved
+  best-of-three timings).
+- `tools/release_gate.py`: given `--case`, the cards stage also runs the fast kernels' tests on that case.
+
+Fixed
+- The refusal of `--res 0.5` said 0.5 degree would come in 0.1.1. It does not: 0.5 degree stays refused by name
+  (the Sumatra slope current, docs/grids-and-start.md), and the line no longer names a release.
+
 ## 0.1.0
 
 First release: an experimental, differentiable ocean and sea-ice model that runs on one CUDA card in float64,

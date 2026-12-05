@@ -1,7 +1,11 @@
-# gpuwm-ocean: experimental opt-ins
+# gpuwm-ocean: the forward, and experimental opt-ins
 
-Everything on this page is **off by default** and **experimental**. With none of it switched
-on, a run is byte for byte the run without these options (checked: "Proofs" below).
+**The forward.** Since 0.1.1, `run` and `real` (and a Python model's unrecorded runs) take the
+fast forward path: fused float64 kernels launched as CUDA graphs (below). `GPUWM_OCEAN_FAST=0`
+takes the reference kernels instead, the forward of 0.1.0. The two differ at round-off.
+
+Everything else on this page is **off by default** and **experimental**. With none of it
+switched on, a run is byte for byte the run without these options (checked: "Proofs" below).
 Each opt-in states its true scope below. None of them has been judged against observations.
 
 | Opt-in | How to turn it on | What changes |
@@ -12,6 +16,101 @@ Each opt-in states its true scope below. None of them has been judged against ob
 | Coupling interface | Python `gpuwm_ocean.coupling.OceanCoupler` | an outside atmosphere replaces the stand-in (docs/coupling.md) |
 | Real-Earth month in one command | `gpuwm-ocean real --date YYYY-MM-DD --days 30 --out DIR` | nothing in the model: it fetches, builds, runs and draws |
 | River runoff | `gpuwm-ocean init ... --runoff dai2017` (or a table's path); `run --runoff off` for a case built with it; Python `runoff="dai2017"` | the forecast: rivers' monthly flow enters the ocean as fresh water (volume) |
+
+## The fast forward path (the default) and the reference kernels
+
+The default forward since 0.1.1. It runs the step of `run` and `real` with the ocean and
+sea-ice kernels replaced by fused float64 kernels (`gpuwm_ocean/kernels/fast/`) and the whole
+step launched from fixed buffers as CUDA graphs (`gpuwm_ocean/fast_forward.py`). Everything
+stays float64. The equations are the reference kernels' ones; what changes is the order of the
+float64 operations (the grid's reciprocals taken once, the column pressure integrated once per
+column, each tracer face flux computed once, the ice-ocean stress and the barotropic transports
+averaged as they are made). So the forecast differs from the reference kernels' at round-off:
+not byte for byte.
+
+The reference kernels are the per-operation kernels of 0.1.0, the ones the tangent-linear and
+adjoint are generated from. They are one switch away:
+
+```
+GPUWM_OCEAN_FAST=0 gpuwm-ocean run --case case1 --days 30 --out month1-reference --maps
+```
+
+In Python, `CoupledOceanIce(..., fast=False)` for a model, or `model.run(..., fast=False)` for
+one run. Unset, empty or `1` (`on`, `true`, `yes`) is the fast path; `0` (`off`, `false`, `no`)
+the reference kernels; any other value is refused by name.
+
+How far the fast path moves a forecast, measured on the real 1 degree case of 2026-11-08 (WOA23
+start, stand-in air, default model), wet cells, against the reference kernels. Beside it, for
+scale: the reference kernels started from the same state with the ocean temperature moved by one
+unit in the last place (one ulp, about 4e-15 K at 20 C).
+
+| Lead | Fast path: T rms / max (K) | One-ulp start: T rms / max (K) | Fast path: surface current u rms / max (m/s) | Fast path: mean SST (C) |
+|---|---|---|---|---|
+| 6 h | 2.0e-11 / 1.7e-8 | 1.2e-11 / 1.0e-8 | 1.0e-13 / 4.7e-11 | equal to 3e-14 relative |
+| 1 day | 2.0e-5 / 1.4e-2 | 2.1e-5 / 1.4e-2 | 7.6e-6 / 3.5e-3 | 7.5e-7 lower |
+| 10 days | 1.6e-3 / 0.53 | 1.3e-3 / 0.29 | 4.0e-4 / 6.6e-2 | 1.2e-5 higher |
+| 30 days | 3.0e-3 / 0.51 | 3.2e-3 / 0.56 | 4.9e-4 / 6.1e-2 | 6.5e-5 lower |
+
+On the real 0.25 degree case (dt 600 s) the same holds: ocean temperature rms / max difference
+2.7e-9 / 8.8e-6 K at 6 h, 8.7e-5 / 8.2e-2 K at 1 day and 7.1e-3 / 2.2 K at 30 days for the fast
+path, against 4.4e-9 / 1.5e-5, 8.0e-5 / 5.5e-2 and 6.7e-3 / 2.1 K for the one-ulp start.
+
+The fast path's difference is the size of a one-ulp change of the start at every lead: the
+round-off difference of the first step grows at the K-profile mixing's switches (the
+boundary-layer depth jumps a level where the bulk Richardson number crosses its critical value),
+as any change of the last bits does. The books close on the fast path as they do with the
+reference kernels (tests/test_tracer_conservation.py's sums, over the 30 days): volume to 3e-15 of
+the fresh water taken, salt to 4e-12 of the salt and water taken, heat to 3e-12 W/m2 (the
+reference kernels: 1e-15, 7e-13 and 2e-12 W/m2 on the same run); land cells are the reference
+kernels' to the byte.
+
+Against observations the two forwards score the same. From the real 1 degree case of 2025-11-08
+(WOA23 start, stand-in air, default model), 30 days on each forward, each day's SST at 00 UTC was
+compared with that day's NOAA OISST v2.1 analysis: the 0.25 degree analysis averaged over the 16
+cells of each 1 degree cell, on the 38,192 wet cells whose 16 cells are all ocean, weighted by the
+cosine of latitude. The global RMSE averaged over the 30 days is 2.1245 K on both (2.124501 K on the
+fast path, 2.124496 K on the reference kernels), the mean bias 1.6562 K on both, and on day 30 the
+RMSE is 3.1205 K on both. In the same runs the fast path differs from the reference kernels by
+3.8e-3 K rms and 0.83 K at most in ocean temperature after 30 days, against 4.3e-3 K and 0.95 K for
+a one-ulp start. These numbers compare the two forwards with each other; the size of the RMSE is
+the stand-in air's and the model's (docs/ocean.md, "How it behaves"), not a judgement of skill.
+
+Measured speed, on a 16 GB sm_120 card holding the card alone, best of three timed runs after
+a warm-up, the same real cases of 2026-11-08 (5 Dec 2026):
+
+| Case | Reference kernels | Fast path | Simulated day (reference / fast) | Card memory (CuPy pool, reference / fast) |
+|---|---|---|---|---|
+| 1 degree, dt 900 s | 22.1 ms a step | 6.5 ms a step (3.4 times) | 2.12 s / 0.63 s | 0.63 / 0.68 GiB |
+| 0.25 degree, dt 600 s | 240 ms a step | 75 ms a step (3.2 times) | 34.6 s / 10.8 s | 10.3 / 10.7 GiB |
+
+The first fast run of a model also compiles the fused kernels and captures the graphs (a few
+seconds); later runs of the same model reuse them.
+
+Where the reference kernels run instead:
+
+- **Strict numerics** (`--strict`, Python `strict=True`): takes the reference kernels by itself,
+  and the command line says so in one line on stderr (the proof mode keeps their order of
+  operations). Asking for the fast path with it (`GPUWM_OCEAN_FAST=1`, `fast=True`) is refused
+  by name, exit 2.
+- **The smoothed model** (`--smooth-forward`): takes the reference kernels' smoothed variants by
+  itself, and says so in one line; asking for the fast path with it is refused by name, exit 2.
+- **The derivatives:** a recorded run (`run(..., record=True)`) always runs the reference
+  kernels, and `adjoint-test`, `sensitivity`, the finite-difference worker and the checkpointed
+  adjoint's recomputed steps run them whatever the switch says, so the tangent-linear and
+  adjoint stay the derivative of the forward they record, and the adjoint is the transpose of
+  that tangent-linear (adjoint-test's receipt names the fast path as not used). The fused
+  kernels have no tangent-linear or adjoint of their own: a gradient is that of the reference
+  kernels' forecast, which the default forecast matches to round-off.
+- **The coupling interface** (`gpuwm_ocean.coupling`): a host atmosphere's steps run the
+  reference kernels.
+- In Python, the arrays a fast run hands to `every(i, state, fluxes)` are its own buffers,
+  overwritten by the next step: read or copy them before the callback returns. A field of the
+  state changed in place there (the air's held pressure, radiation and precipitation included)
+  is what the next step starts from, as with the reference kernels.
+
+Named parameters (`--param`, `--tuned`) and river runoff work with it: the parameters of the
+kernels it replaces reach the fused kernels, and the rivers follow `set_date` during a run
+(tests/test_fast_forward.py).
 
 ## The stand-in atmosphere
 
@@ -155,6 +254,8 @@ outflow into the ocean's fresh water (the rivers would be counted twice), and se
 - **The tracer limiter change as a forecast default, the KPP smoothing as a forecast default,
   and the viscosity-cap change as a default**: each changes the forecast; each is here only as
   an opt-in.
+- **`GPUWM_OCEAN_FAST=1` with `--strict` or `--smooth-forward`**: refused, exit 2, with the
+  reason (above); either alone takes the reference kernels.
 
 ## Proofs
 
@@ -162,8 +263,10 @@ outflow into the ocean's fresh water (the rivers would be counted twice), and se
 option of its own (`-std=c++17 -DREAL_T=double -DOCN_MAX_NZ=<levels>`, the release's options;
 tests/test_params.py), and `--regularise` alone changes only the tangent-linear and adjoint.
 With the rivers off no runoff operation runs and the forecast is the same
-(tests/test_river_runoff.py). `--tuned` and `--smooth-forward` change the forecast, as they
-should.
+(tests/test_river_runoff.py). With `GPUWM_OCEAN_FAST=0` no fast kernel is compiled and no
+graph is made (tests/test_fast_forward.py). `--tuned` and `--smooth-forward` change the forecast,
+as they should; the fast forward path, the default, differs from the reference kernels at
+round-off (above).
 
 **Derivatives of each opt-in.** `gpuwm-ocean adjoint-test` judges the opt-ins it is given
 (`--param`, `--tuned`, `--regularise`, `--smooth-forward`, `--mixing held`, `--frazil held`)

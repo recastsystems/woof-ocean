@@ -122,7 +122,8 @@ class CoupledOceanIce:
                  kappa_h: float = 500.0, cd_bot: float = 2.5e-3, u_tide: float = 0.05,
                  r_bt: float = 1.0e-5, strict: bool = False, air_targets: dict | None = None,
                  params: dict | None = None, regularise=(), smooth_forward: bool = False,
-                 polar_filter_dx_m: float | None = None, runoff=None, runoff_date=None):
+                 polar_filter_dx_m: float | None = None, runoff=None, runoff_date=None,
+                 fast: bool | None = None):
         """``params``: named model parameters (:data:`gpuwm_ocean.params.PARAMETERS`; every
         default is the released value). ``regularise``: smoothed-variant families whose
         derivative the tangent-linear and adjoint use (forecast untouched);
@@ -130,8 +131,15 @@ class CoupledOceanIce:
         ``runoff``: river runoff (:mod:`gpuwm_ocean.rivers`), off by default (None): a river
         table's name (``"dai2017"``) or path, or a case's ``runoff.npz``; ``runoff_date`` the
         date its monthly values are taken at (:meth:`set_date` moves it; default 15 January).
-        All are experimental opt-ins; see docs/options.md."""
+        ``fast``: whether unrecorded runs take the fast forward path
+        (:mod:`gpuwm_ocean.fast_forward`). None (the default): the ``GPUWM_OCEAN_FAST``
+        environment switch when it is set, else the fast path, unless ``strict`` or
+        ``smooth_forward`` select the reference kernels; False: the reference kernels, the
+        forward of 0.1.0; True with ``strict`` or ``smooth_forward``: refused by name. The other
+        options are experimental opt-ins; see docs/options.md."""
+        from . import fast_forward as F
         # refused before any card work
+        self.fast = F.requested(fast, strict=strict, smooth=bool(smooth_forward and regularise))
         self.dt = check_step(dt, grid, polar_filter_dx_m)
         self.dt_limit = step_limit(grid, self.dt, polar_filter_dx_m)
         self.runoff_monthly, self.runoff_table = _runoff_fields(grid, runoff)
@@ -288,7 +296,9 @@ class CoupledOceanIce:
                 "regularise": list(self.rt.regularise), "smooth_forward": self.rt.smooth_forward,
                 "runoff": ({"table": self.runoff_table, "date": self.runoff_date,
                             "m3_s": float(np.sum(self.runoff_field.get() * np.asarray(self.grid["area_t"])))}
-                           if self.runoff_on else None)}
+                           if self.runoff_on else None),
+                # the forward an unrecorded run takes (recorded runs always take the reference kernels)
+                "forward": _forward_name(self)}
 
     # -- states ------------------------------------------------------------------
     def initial_state(self, day_of_year: float = 15.0) -> dict:
@@ -623,10 +633,23 @@ class CoupledOceanIce:
         air_new = self._air(air, sfc)
         return {"ocean": oc_new, "ice": ice_new, "air": air_new, "q_frazil": q_frazil}, f_oc
 
-    def run(self, state: dict, steps: int, *, record: bool = False, every=None):
+    def run(self, state: dict, steps: int, *, record: bool = False, every=None, fast: bool | None = None):
         """``steps`` steps from ``state``. With ``record`` the operations are kept for the
         adjoint and tangent-linear (returned second; None otherwise). ``every(i, state, fluxes)``
-        is called after each step."""
+        is called after each step. ``fast`` (None: the model's ``fast``, by default the fast
+        forward path, :mod:`gpuwm_ocean.fast_forward`; False: the reference kernels); a recorded
+        run always runs the reference kernels, the ones the derivatives are of. On the fast path
+        ``every`` is handed the run's own buffers."""
+        use_fast = self.fast if fast is None else bool(fast)
+        if use_fast and not record:
+            from . import fast_forward as F
+            if self.rt.strict:
+                raise ValueError(F.STRICT_REFUSAL)
+            if self.rt.smooth_forward:
+                raise ValueError(F.SMOOTH_REFUSAL)
+            if getattr(self, "_fast", None) is None:
+                self._fast = F.FastForward(self)
+            return self._fast.run(state, steps, every=every), None
         rec = Recording() if record else None
         self.rt.recording = rec
         try:
@@ -686,7 +709,8 @@ class CoupledOceanIce:
             cur["step"] = step
 
         def advance(step):
-            cur["state"], _ = self.run(cur["state"], 1)
+            # the reference kernels: the recorded steps' own, so the recomputed states are the stored ones
+            cur["state"], _ = self.run(cur["state"], 1, fast=False)
             cur["step"] = step + 1
             advances["n"] += 1
 
@@ -755,6 +779,18 @@ def budgets(model: CoupledOceanIce, state: dict) -> dict:
     if model.runoff_on:  # the rivers' inflow (m3/s) at the model's runoff date
         out["runoff_m3_s"] = float(cp.sum(model.runoff_field * g["area_t"]))
     return out
+
+
+def _forward_name(model) -> str:
+    """The forward a model's unrecorded runs take, and what selected the reference kernels."""
+    from . import fast_forward as F
+    if model.fast:
+        return F.FORWARD_FAST
+    if model.rt.strict:
+        return F.FORWARD_REFERENCE + " (selected by strict numerics)"
+    if model.rt.smooth_forward:
+        return F.FORWARD_REFERENCE + " (selected by the smoothed model)"
+    return F.FORWARD_REFERENCE
 
 
 def timed_run(model: CoupledOceanIce, state: dict, steps: int):

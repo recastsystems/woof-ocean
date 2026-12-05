@@ -58,6 +58,7 @@ def test_installed_package_has_its_kernels_and_pins():
     pkg = Path(gpuwm_ocean.__file__).resolve().parent
     assert len(list((pkg / "kernels").glob("*.cu"))) == 14
     assert len(list((pkg / "kernels" / "smooth").glob("*.cu"))) == 3
+    assert len(list((pkg / "kernels" / "fast").glob("*.cu"))) == 1
     assert (pkg / "kernels" / "spec.json").is_file()
     assert (pkg / "kernels" / "generated" / "MANIFEST.json").is_file()
     assert len(list((pkg / "kernels" / "generated").glob("*_ad.cu"))) == 17

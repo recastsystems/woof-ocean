@@ -87,7 +87,7 @@ is bitwise to MOM6, CICE or any other model.
   - an analytic start: ocean at rest, zonal temperature and salinity, and polar ice;
   - a perpetual 15 January.
 - Real-Earth cases (`gpuwm-ocean init`), at 1 or 0.25 degrees with 30 levels (0.25 degree with its sea floor smoothed
-  further; 0.5 degree is refused by name in 0.1.0; docs/grids-and-start.md says why):
+  further; 0.5 degree is refused by name in 0.1.0 and 0.1.1; docs/grids-and-start.md says why):
   - bathymetry from ETOPO 2022, with the polar caps closed beyond 82 degrees;
   - temperature and salinity from WOA23, with the OISST anomaly added near the surface;
   - ice concentration from OISST;

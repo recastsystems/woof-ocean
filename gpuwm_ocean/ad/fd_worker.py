@@ -58,7 +58,7 @@ def main(argv=None) -> int:
     from gpuwm_ocean.ad.spec import build_model
     job = np.load(job_path, allow_pickle=False)
     spec = json.loads(str(job["spec"]))
-    model = build_model(spec)
+    model = build_model(spec, fast=False)   # the forward the derivatives are of
     base = _unpack(job, "base")
     w = _unpack(job, "w")
     steps = int(job["steps"])

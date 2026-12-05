@@ -17,7 +17,12 @@
   `--mixing held` is the approximate opt-in described under "Held mixing" below). The few
   operations the coupling does in Python (taking the top level of a field, a sign flip, a unit scale, the mean of the EVP
   subcycles' ice-ocean stress) have exact linear adjoints.
-- **The forward model is the forecast model**, with no smoothed copy. The kernels contain
+- **The forward model is the forecast model**, with no smoothed copy: the reference kernels,
+  which every recorded run and every forward run of the derivative tools take. Since 0.1.1 a
+  plain `run` or `real` takes the fast forward path instead: the same equations in fused
+  float64 kernels with the operations in another order, which matches the reference kernels'
+  forecast to round-off and has no derivative of its own (`GPUWM_OCEAN_FAST=0` runs the
+  reference kernels; docs/options.md). The kernels contain
   smoothed switches (tanh, `sqrt(x^2 + e^2)`, softplus), and the derivatives are exact for
   them. They also contain **hard switches**, differentiated on the branch the forward takes:
   - the KPP boundary-layer depth: the first crossing of the critical Richardson number, and

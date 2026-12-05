@@ -235,15 +235,48 @@ class Runtime:
         return out
 
     def lincomb(self, terms):
-        """sum(c * x for c, x in terms), evaluated left to right, as a new array."""
+        """sum(c * x for c, x in terms), evaluated left to right, as a new array.
+
+        Each product is rounded, then added to the running sum and rounded, in the order of the
+        terms: the bits of ``x0 * c0``, then ``out + x * c`` for each further term, as array
+        operations give them. Float64 arrays of one shape take one launch that does exactly that
+        (each multiply and add rounded on its own, never contracted); others take the array
+        operations."""
         terms = tuple((float(c), x) for c, x in terms)
         c0, x0 = terms[0]
-        out = x0 * np.float64(c0)
-        for c, x in terms[1:]:
-            out = out + x * np.float64(c)
+        if _one_pass(terms):
+            out = self._lincomb_one_pass(terms)
+        else:
+            out = x0 * np.float64(c0)
+            for c, x in terms[1:]:
+                out = out + x * np.float64(c)
         if self.recording is not None:
             self.recording.ops.append(Op("lincomb", terms=terms, out=out))
         return out
+
+    def _lincomb_one_pass(self, terms):
+        cp = self.cp
+        x0 = terms[0][1]
+        out = cp.empty(x0.shape, dtype=np.float64)
+        n = int(x0.size)
+        grid = ((n + LINCOMB_BLOCK - 1) // LINCOMB_BLOCK, 1, 1)
+        for start in range(0, len(terms), LINCOMB_MAX_TERMS):
+            part = terms[start:start + LINCOMB_MAX_TERMS]
+            fn = self._lincomb_function(len(part), start > 0)
+            args = ([out] if start > 0 else []) + [x for _, x in part] + [np.float64(c) for c, _ in part]
+            fn(grid, (LINCOMB_BLOCK, 1, 1), (*args, out, np.int64(n)))
+        return out
+
+    def _lincomb_function(self, n_terms: int, carry: bool):
+        cache = self.__dict__.setdefault("_lincomb_fns", {})
+        key = (n_terms, carry)
+        fn = cache.get(key)
+        if fn is None:
+            name = f"ocn_lincomb_{'carry_' if carry else ''}{n_terms}"
+            mod = self.cp.RawModule(code=lincomb_source(n_terms, carry, name), options=("-std=c++17",))
+            fn = mod.get_function(name)
+            cache[key] = fn
+        return fn
 
     # -- derivatives -------------------------------------------------------------
     def derivative(self, kernel: str):
@@ -453,6 +486,41 @@ class Runtime:
                         out = out + t * np.float64(c)
                     tan[id(op.out)] = out
         return tan
+
+
+#: terms one launch of the one-pass lincomb takes (more continue from its running sum)
+LINCOMB_MAX_TERMS = 64
+LINCOMB_BLOCK = 256
+
+
+def _one_pass(terms) -> bool:
+    """Whether every term is a C-contiguous float64 card array of the first term's shape."""
+    x0 = terms[0][1]
+    shape = getattr(x0, "shape", None)
+    for _, x in terms:
+        if (getattr(x, "dtype", None) != np.float64 or getattr(x, "shape", None) != shape
+                or not getattr(getattr(x, "flags", None), "c_contiguous", False) or not hasattr(x, "data")
+                or type(x).__module__.split(".")[0] != "cupy"):
+            return False
+    return True
+
+
+def lincomb_source(n_terms: int, carry: bool, name: str) -> str:
+    """CUDA source of the one-pass lincomb over ``n_terms`` terms: the running sum starts at
+    ``x0 * c0`` (or, with ``carry``, at ``acc`` from an earlier launch, then adds ``x0 * c0``);
+    every product and sum is rounded on its own (__dmul_rn, __dadd_rn: never contracted)."""
+    # with ``carry`` the running sum is read from and written to the same array (``acc`` is
+    # ``out``), so neither is marked __restrict__
+    params = (["const double* acc"] if carry else [])
+    params += [f"const double* __restrict__ x{i}" for i in range(n_terms)]
+    params += [f"double c{i}" for i in range(n_terms)]
+    params += ["double* out" if carry else "double* __restrict__ out", "long long n"]
+    first = 0 if carry else 1
+    body = ["    double s = acc[i];" if carry else "    double s = __dmul_rn(x0[i], c0);"]
+    body += [f"    s = __dadd_rn(s, __dmul_rn(x{t}[i], c{t}));" for t in range(first, n_terms)]
+    return (f'extern "C" __global__ void {name}({", ".join(params)}) {{\n'
+            "    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;\n"
+            "    if (i >= n) return;\n" + "\n".join(body) + "\n    out[i] = s;\n}\n")
 
 
 def tape_budget_rows(nx: int, max_nodes: int) -> int:

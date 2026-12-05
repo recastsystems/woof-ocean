@@ -72,12 +72,15 @@ and card-free doors run; **no model run has been made on a Windows card.**
 with fused multiply-adds, which each card architecture contracts in its own way, so the default end
 state differs between card types in its last bits. `--strict` compiles without contraction (and with
 IEEE divide and square root) and gives the same bytes on both card types measured. The end-state
-sha256 of `gpuwm-ocean run --grid idealized-5deg --days 2` in 0.1.0 (Linux):
+sha256 of `gpuwm-ocean run --grid idealized-5deg --days 2` in 0.1.1 (Linux, gpuwm 3.0.11):
 
-| Card | default | `--strict` |
-|---|---|---|
-| a 16 GB sm_120 card | `4c302336d1126f77d5f409866e2fb689937c828101fbad602899eb206f91c1a4` | `aeedc063d44a8c1fe92aa993b3f3748901f53a80a825c74182b1ca8007c9e977` |
-| a 24 GB sm_89 card | `c336324cf1377914f85bbb7c70cf6ce45338dd28d9a7c2a7ca4def65cd21faa9` | `aeedc063d44a8c1fe92aa993b3f3748901f53a80a825c74182b1ca8007c9e977` |
+| Card | default (the fast forward path) | `GPUWM_OCEAN_FAST=0` (the reference kernels) | `--strict` |
+|---|---|---|---|
+| a 16 GB sm_120 card | `098aa7657520c04fc63077336ab58c53ea9ba9e7f4c496b013f5cc7e0fc826cc` | `4c302336d1126f77d5f409866e2fb689937c828101fbad602899eb206f91c1a4` | `aeedc063d44a8c1fe92aa993b3f3748901f53a80a825c74182b1ca8007c9e977` |
+| a 24 GB sm_89 card | `9515ef712c8ad0914d5cbd9b02bf47fee933f25847574d3f92206134535013ac` | `c336324cf1377914f85bbb7c70cf6ce45338dd28d9a7c2a7ca4def65cd21faa9` | `aeedc063d44a8c1fe92aa993b3f3748901f53a80a825c74182b1ca8007c9e977` |
+
+The `GPUWM_OCEAN_FAST=0` and `--strict` columns are 0.1.0's default and strict end states, byte for
+byte. The default column changed in 0.1.1 with the default forward (docs/options.md).
 
 `tools/release_gate.py` compares no end state across cards: each of its checks is made on the card
 it runs on.
