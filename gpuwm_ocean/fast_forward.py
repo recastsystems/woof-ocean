@@ -57,6 +57,11 @@ STRICT_NOTE = ("--strict runs the reference kernels (the forward of 0.1.0), not 
                "the default: the proof mode keeps their order of operations")
 SMOOTH_NOTE = ("--smooth-forward runs the reference kernels' smoothed variants, not the fast forward path, "
                "the default")
+DEFAULT_NOTE = (f"forward: the fast forward path (fused float64 kernels, CUDA graphs), the default; {ENV}=0 "
+                "runs the reference kernels")
+ON_NOTE = f"forward: the fast forward path (fused float64 kernels, CUDA graphs), the default, as {ENV}=1 asks"
+OFF_NOTE = (f"forward: the reference kernels (the forward of 0.1.0), as {ENV}=0 asks; unset it for the fast "
+            "forward path, the default")
 NOT_FOR_DERIVATIVES = ("the fast forward path (the default forward) is not used here: the tangent-linear and "
                        "adjoint are those of the reference kernels, so every forward run of the derivative checks "
                        "runs the reference kernels")
@@ -116,6 +121,61 @@ def requested(fast=None, *, strict: bool = False, smooth: bool = False) -> bool:
     if a and smooth:
         raise ValueError(SMOOTH_REFUSAL)
     return a
+
+
+def forward_line(*, strict: bool = False, smooth: bool = False) -> str:
+    """The one line ``run`` and ``real`` print on stderr naming the forward they take (call
+    after :func:`requested` has accepted the request)."""
+    if strict:
+        return STRICT_NOTE
+    if smooth:
+        return SMOOTH_NOTE
+    a = asked()
+    if a is None:
+        return DEFAULT_NOTE
+    return ON_NOTE if a else OFF_NOTE
+
+
+def first_run_line(report: dict) -> str | None:
+    """The line saying a run compiled the fast path's kernels (``CoupledOceanIce.prepare``'s
+    report), or None when every kernel came from the cache."""
+    n = report.get("compiled")
+    if not n:
+        return None
+    return (f"fast forward path: first run of these kernels on this card: compiled {n} kernel modules and "
+            f"captured the step's CUDA graphs in {report['seconds']:.1f} s; CuPy's kernel cache keeps the "
+            "compiled kernels, so later runs skip the compile")
+
+
+def cache_dir() -> str | None:
+    """CuPy's kernel cache folder (``CUPY_CACHE_DIR``, by default ``~/.cupy/kernel_cache``), or
+    None when CuPy keeps compiled kernels in memory only (``CUPY_CACHE_IN_MEMORY=1``)."""
+    if os.environ.get("CUPY_CACHE_IN_MEMORY", "0") not in ("", "0"):
+        return None
+    try:
+        from cupy.cuda import compiler
+        backend = getattr(compiler, "_kernel_cache_backend", None)   # CuPy 14: the disk backend
+        d = getattr(backend, "_cache_dir", None)
+        if d:
+            return str(d)
+        if hasattr(compiler, "get_cache_dir"):                       # earlier CuPy
+            return str(compiler.get_cache_dir())
+    except Exception:
+        pass
+    return os.environ.get("CUPY_CACHE_DIR") or str(Path.home() / ".cupy" / "kernel_cache")
+
+
+def cache_entries() -> set | None:
+    """The names in CuPy's kernel cache folder (None when there is none to read)."""
+    d = cache_dir()
+    if d is None:
+        return None
+    try:
+        return {e.name for e in os.scandir(d)}
+    except FileNotFoundError:
+        return set()
+    except OSError:
+        return None
 
 
 def env_on() -> bool:
@@ -541,8 +601,10 @@ class FastForward:
         return {"tau_x": mg["tau_x_ocn"], "tau_y": mg["tau_y_ocn"], "q_sw": mg["q_sw_tot"],
                 "q_ns": mg["q_ns_tot"], "fw": mg["fw_tot"], "salt_flx": mg["salt_flx"]}
 
-    def run(self, state: dict, steps: int, *, every=None) -> dict:
-        """``steps`` steps from ``state`` (not changed); returns a new state."""
+    def run(self, state: dict, steps: int, *, every=None, before=None) -> dict:
+        """``steps`` steps from ``state`` (not changed); returns a new state. ``before(i, cur)``
+        is called before step ``i`` (from 0) with the buffers that step reads (the analysed air
+        is written into them there)."""
         if steps <= 0:
             return state
         m = self.model
@@ -554,6 +616,8 @@ class FastForward:
         ab, ba = self._graphs
         cur = self._A
         for i in range(steps):
+            if before is not None:
+                before(i, cur)
             if runoff_on and m.runoff_field is not runoff_seen:
                 # the rivers' flow as the model holds it now (set_date moves it between steps)
                 self._runoff[...] = m.runoff_field

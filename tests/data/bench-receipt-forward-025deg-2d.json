@@ -1,0 +1,184 @@
+{
+ "schema": "gpuwm-ocean.bench.v1",
+ "what": "gpuwm-ocean bench",
+ "started_utc": "2026-12-06T10:39:13Z",
+ "ended_utc": "2026-12-06T10:39:57Z",
+ "recipe": {
+  "name": "forward-025deg-30d",
+  "kind": "forward",
+  "title": "the 0.25 degree global ocean and sea ice, 30 days forward, surface fields every day",
+  "case": {
+   "date": "2025-11-08",
+   "res": "0.25",
+   "start": "woa",
+   "air": "analysed"
+  },
+  "run": {
+   "days": 30,
+   "warmup_steps": 12,
+   "output_every_days": 1,
+   "end_state": true
+  }
+ },
+ "overrides": {
+  "days": [
+   30.0,
+   2.0
+  ]
+ },
+ "prepare": {
+  "fetch_s": 3.7146721039898694,
+  "init_s": 8.614733815193176e-08,
+  "init_reused": true,
+  "case": "built by bench (case/)"
+ },
+ "case": {
+  "date": "2025-11-08",
+  "res_deg": 0.25,
+  "wet_cells": 640948,
+  "nz": 30,
+  "mesh": "icosahedral level 5 (10242 cells)",
+  "start": "woa"
+ },
+ "cards": [
+  {
+   "index": 0,
+   "name": "32 GB sm_120 card",
+   "memory_mib": 32149,
+   "compute_capability": "12.0",
+   "sm": "sm_120",
+   "visible_cards": 1
+  }
+ ],
+ "software": {
+  "python": "3.12.14",
+  "numpy": "2.5.5",
+  "gpuwm": "3.0.11",
+  "cupy": "14.2.0",
+  "cuda_runtime": 13020,
+  "cuda_driver": 13030
+ },
+ "package": {
+  "name": "recast-woof-ocean",
+  "version": "0.1.1",
+  "package_files": 105,
+  "package_files_sha256": "5a1d9eee511b0900a79f4ba28862ac970c9e7ad699fa2601d253b5ce682b70ed",
+  "commit": "8b8e1f719f74c9ca3901638877e6cd49c790e7b3",
+  "checkout_changed": false
+ },
+ "switches": {},
+ "figures": {
+  "recipe": "forward-025deg-30d",
+  "kind": "forward",
+  "case": "0.25 degree real case of 2025-11-08 (woa start, analysed air)",
+  "cards": 1,
+  "layout": "1 card, the whole grid on it",
+  "card": "32 GB sm_120 card",
+  "card_memory_mib": 32149,
+  "compute_capability": "12.0",
+  "fetch_s": 3.7146721039898694,
+  "init_s": 8.614733815193176e-08,
+  "init_reused": true,
+  "steps": 288,
+  "warmup_steps": 12,
+  "timed_steps": 276,
+  "dt_s": 600.0,
+  "mean_dt_s": 600.0,
+  "simulated_days": 2.0,
+  "warm_step_ms": 34.63859316737702,
+  "sypd_warm": 47.42428378489639,
+  "forecast_and_output_min": 0.6514641370857135,
+  "sypd_forecast_and_output": 12.10352161857072,
+  "model_build_s": 19.288713433314115,
+  "warmup_s": 0.4873601282015443,
+  "steps_s": 9.772593543399125,
+  "output_s": 9.746820847503841,
+  "output_in_steps_s": 0.2123418292030692,
+  "output_files": 3,
+  "output_bytes": 1211648550,
+  "peak_device_used_mib": 11894.6,
+  "device_used_before_mib": 1010.6,
+  "peak_pool_mib": 9883.2,
+  "forward": "fast forward path: fused float64 kernels, CUDA graphs",
+  "numerics": "default",
+  "air": "analysed: NOAA GFS near-surface air every 6 hours, prescribed (2 m temperature and humidity, 10 m wind and surface pressure linear in time; 6-hour mean downward short and long wave and precipitation), read at the model's clock",
+  "finite": true,
+  "package": "recast-woof-ocean",
+  "version": "0.1.1",
+  "commit": "8b8e1f719f74c9ca3901638877e6cd49c790e7b3",
+  "package_files_sha256": "5a1d9eee511b0900a79f4ba28862ac970c9e7ad699fa2601d253b5ce682b70ed",
+  "switches": {},
+  "overrides": {
+   "days": [
+    30.0,
+    2.0
+   ]
+  }
+ },
+ "config": {
+  "grid": {
+   "kind": "real",
+   "ny": 720,
+   "nx": 1440,
+   "nz": 30,
+   "wet_cells": 640948,
+   "depth_m": [
+    10.0,
+    5500.0
+   ],
+   "lat_range": [
+    -90.0,
+    90.0
+   ]
+  },
+  "air_mesh": "icosahedral level 5 (10242 cells)",
+  "air_cells": 10242,
+  "air": "analysed: NOAA GFS near-surface air every 6 hours, prescribed (2 m temperature and humidity, 10 m wind and surface pressure linear in time; 6-hour mean downward short and long wave and precipitation), read at the model's clock",
+  "air_table": {
+   "records": 9,
+   "days": 2.0,
+   "kinds": {
+    "analysis": 1,
+    "analysed": 8
+   },
+   "first_record_not_analysed": null
+  },
+  "dt_s": 600.0,
+  "n_bt_sub": 51,
+  "n_adv_sub": 1,
+  "polar_filter_passes": 0,
+  "polar_filter_dx_m": 0.0,
+  "dx_eff_min_m": 3928.883641108127,
+  "n_evp": 30,
+  "n_ice_layers": 4,
+  "Ah": 400.0,
+  "kappa_h": 120.0,
+  "precision": "float64",
+  "numerics": "default",
+  "params": {
+   "ice_strength_cp": 20.0,
+   "lateral_melt_coef": 1.67e-08,
+   "kpp_bg_viscosity": 0.0001,
+   "visc_cfl": 0.025,
+   "air_relax_T_days": 2.5,
+   "air_relax_q_days": 2.0,
+   "air_relax_uv_days": 1.5
+  },
+  "params_changed": {},
+  "regularise": [],
+  "smooth_forward": false,
+  "runoff": null,
+  "forward": "fast forward path: fused float64 kernels, CUDA graphs"
+ },
+ "end": {
+  "heat_J": 2.058783509928316e+25,
+  "salt_psu_m3": 4.533480408933051e+19,
+  "eta_volume_m3": -227400076259.9662,
+  "ice_volume_m3": 17299299809321.992,
+  "ice_area_m2": 17684736999500.48,
+  "sst_mean_C": 18.44440278806692,
+  "max_speed_m_s": 2.487022678044582,
+  "finite": true
+ },
+ "end_state_sha256": "24a914ec0716d507f0d37dc3deccfac43d154599495aa506f4bdfc52059d3987"
+}

@@ -89,21 +89,20 @@ def test_strict_and_the_smoothed_model_refuse_an_explicit_request_by_name(monkey
                                          ({"smooth_forward": True}, F.SMOOTH_NOTE)])
 def test_strict_and_the_smoothed_model_say_in_one_line_that_they_take_the_reference_kernels(
         monkeypatch, capsys, value, flags, note):
-    """With the switch unset, --strict and --smooth-forward are not refused: they take the
-    reference kernels and one line on stderr says so. With GPUWM_OCEAN_FAST=0 that was asked
-    for, and nothing is said."""
+    """--strict and --smooth-forward are not refused with the switch unset or 0: they take the
+    reference kernels, and the one line naming the forward says so. Without them the line names
+    the default (the switch unset) or the reference kernels GPUWM_OCEAN_FAST=0 asked for. The
+    check itself says nothing."""
     if value is None:
         monkeypatch.delenv(F.ENV, raising=False)
     else:
         monkeypatch.setenv(F.ENV, value)
     cli._check_fast(argparse.Namespace(**flags))
-    err = capsys.readouterr().err
-    if value is None:
-        assert err == note + "\n"
-    else:
-        assert err == ""
-    cli._check_fast(argparse.Namespace())          # neither: nothing said
     assert capsys.readouterr().err == ""
+    cli._say_forward(argparse.Namespace(**flags))
+    assert capsys.readouterr().err == note + "\n"
+    cli._say_forward(argparse.Namespace())          # neither
+    assert capsys.readouterr().err == (F.DEFAULT_NOTE if value is None else F.OFF_NOTE) + "\n"
 
 
 def test_the_model_refuses_an_explicit_request_with_strict_before_card_work():

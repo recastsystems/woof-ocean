@@ -11,7 +11,8 @@ Runs, with the gpuwm-ocean installed from the wheel being cut (never from this c
      a test that needs gpuwm and does not skip without it. It needs no card;
   1. pytest -m gpu on this repository's tests (the small-size checks); with --case, the fast forward path's
      kernel tests (tests/test_fast_kernels.py) once more on that case (GPUWM_OCEAN_TEST_CASE): its narrowed
-     straits, shelf columns and sea ice reach branches the 5 degree test grid does not;
+     straits, shelf columns and sea ice reach branches the 5 degree test grid does not; and the analysed
+     air's tests (tests/test_air_gpu.py), whose real-case test needs a case;
   2. gpuwm-ocean adjoint-test --grid idealized-5deg --spinup-steps 1440 --windows 1,6 --release;
   3. gpuwm-ocean adjoint-test --case CASE --spinup-steps 96 --windows 1,6 --release, when
      --case names a real-Earth 1-degree case built with gpuwm-ocean init (the release record
@@ -42,7 +43,7 @@ SCOPED_OUT_HEADING = "### Scoped out: G3 fails over longer windows"
 
 #: the environment variable that points the kernel tests at a real case, and the tests that read it
 TEST_CASE_ENV = "GPUWM_OCEAN_TEST_CASE"
-REAL_CASE_TESTS = ("tests/test_fast_kernels.py",)
+REAL_CASE_TESTS = ("tests/test_fast_kernels.py", "tests/test_air_gpu.py")
 
 
 def scoped_out_names(root: Path) -> str:

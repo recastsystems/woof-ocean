@@ -338,14 +338,19 @@ extern "C" __global__ void seaice_thermo_multilayer(
     real v_excess = fmax((real)0.0, -v_prov);
     real q_exc = v_excess * rho_ice * L_f / dt;
 
-    // Snow smoothly vanishes if all ice melts
-    real ice_keep = v_out / (v_out + (real)1.0e-4);
+    // Snow, area and layer temperatures go smoothly with the last of the ice, v^2 / (v^2 + eps^2)
+    // with eps = 1e-4 m: 1 to within (eps / v)^2 for any ice there is. (v / (v + eps) took eps / v
+    // of the area every step: about 2 % a day of a loose pack 0.4 m thick, for nothing.)
+    real ice_keep = (v_out * v_out) / (v_out * v_out + (real)1.0e-8);
     real s_out = s_3 * ice_keep;
 
     // Ice area update (Hibler 1979 / Semtner 1976)
     real da_freeze = ((real)1.0 - a_old) * dv_frazil / h_new;
     real dv_net_ice = v_out - v_old - dv_frazil;
-    real dv_melt_only = (real)0.5 * (dv_net_ice - sqrt(dv_net_ice * dv_net_ice + (real)1.0e-8));
+    // the melt only, min(dv, 0), smoothed over 1e-7 m: a step's melt is 1e-5 to 1e-4 m, so a
+    // switch 1e-4 m wide counted half a tenth of a millimetre of melt each step even where the
+    // ice grew (area lost for nothing) and overstated a real melt's area loss by up to a half
+    real dv_melt_only = (real)0.5 * (dv_net_ice - sqrt(dv_net_ice * dv_net_ice + (real)1.0e-14));
     real da_melt = (real)0.5 * a_old * dv_melt_only / (v_old + (real)1.0e-3);
     real a_prov = fmax((real)0.0, a_old + da_freeze + da_melt - da_lat) * ice_keep;
 

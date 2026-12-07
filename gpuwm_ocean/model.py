@@ -22,9 +22,19 @@ over the limit is refused by name, see :func:`step_limit`):
 
 State: ``{"ocean": {T, S, u, v, eta, ubt, vbt, hbl}, "ice": {ice_conc, ice_vol, snow_vol,
 tsfc, T_ice, u_ice, v_ice, sig11, sig22, sig12}, "air": {T_atm, q_atm, u_atm, v_atm, p_atm,
-swdn_atm, lwdn_atm, precip_atm}, "q_frazil": ...}``. ``p_atm``, ``swdn_atm``, ``lwdn_atm``,
-``precip_atm`` are held fixed through a run; ``hbl`` is diagnosed each step (its input value
-is not used). Everything is float64.
+swdn_atm, lwdn_atm, precip_atm}, "q_frazil": ...}``. ``hbl`` is diagnosed each step (its input
+value is not used). Everything is float64.
+
+The air (``air=``):
+
+- ``"analysed"``, the default of a real case built with its air table (``air.npz``, see
+  :mod:`gpuwm_ocean.data.air`): the near-surface air of NOAA GFS every 6 hours, prescribed (the
+  ocean does not change it), read at the model's clock (:meth:`CoupledOceanIce.set_time`;
+  :meth:`CoupledOceanIce.run` advances it);
+- ``"standin"``: the single-level air slab relaxed to fixed targets (the start day's air on a real
+  case), the only air of the idealized grids and the air the derivative tools (adjoint-test,
+  sensitivity) run; ``p_atm``, ``swdn_atm``, ``lwdn_atm``, ``precip_atm`` are held fixed through
+  a run.
 """
 from __future__ import annotations
 
@@ -123,7 +133,7 @@ class CoupledOceanIce:
                  r_bt: float = 1.0e-5, strict: bool = False, air_targets: dict | None = None,
                  params: dict | None = None, regularise=(), smooth_forward: bool = False,
                  polar_filter_dx_m: float | None = None, runoff=None, runoff_date=None,
-                 fast: bool | None = None):
+                 fast: bool | None = None, air_table=None):
         """``params``: named model parameters (:data:`gpuwm_ocean.params.PARAMETERS`; every
         default is the released value). ``regularise``: smoothed-variant families whose
         derivative the tangent-linear and adjoint use (forecast untouched);
@@ -135,8 +145,10 @@ class CoupledOceanIce:
         (:mod:`gpuwm_ocean.fast_forward`). None (the default): the ``GPUWM_OCEAN_FAST``
         environment switch when it is set, else the fast path, unless ``strict`` or
         ``smooth_forward`` select the reference kernels; False: the reference kernels, the
-        forward of 0.1.0; True with ``strict`` or ``smooth_forward``: refused by name. The other
-        options are experimental opt-ins; see docs/options.md."""
+        forward of 0.1.0; True with ``strict`` or ``smooth_forward``: refused by name.
+        ``air_table``: an air table (``air.npz`` path) for the analysed air; None: the stand-in
+        slab (:meth:`real` chooses for a real case). The other options are experimental opt-ins;
+        see docs/options.md."""
         from . import fast_forward as F
         # refused before any card work
         self.fast = F.requested(fast, strict=strict, smooth=bool(smooth_forward and regularise))
@@ -232,6 +244,26 @@ class CoupledOceanIce:
         self.runoff_date = None
         if self.runoff_on:
             self.set_date(runoff_date or "2026-01-15")
+        # the air: analysed (a table read at the model's clock) or the stand-in slab
+        self.time_s = 0.0
+        self.air_table = None
+        self.air_mode = "standin"
+        if air_table is not None:
+            from .data.air import AirTable
+            tab = AirTable(cp, air_table)
+            if any(tab.fields[k].shape[1] != self.n_atm for k in tab.fields):
+                raise ValueError(f"{air_table}: an air table for {tab.fields['T_atm'].shape[1]} cells; "
+                                 f"this model's air mesh has {self.n_atm}")
+            self.air_table, self.air_mode = tab, "analysed"
+
+    def set_time(self, seconds: float) -> None:
+        """Set the model's clock (s from the case's start): the time the analysed air is read at
+        by the next :meth:`run` (which advances it). A run continued in a new process sets it to
+        the time its state is from. Nothing to do with the stand-in air (it has no clock)."""
+        t = float(seconds)
+        if self.air_table is not None:
+            self.air_table.where(t)      # refused by name outside the table
+        self.time_s = t
 
     def set_date(self, when) -> None:
         """Take the river runoff at ``when`` (a date, datetime or ISO text): each month's value
@@ -250,12 +282,25 @@ class CoupledOceanIce:
         grid = G.idealized(ny, nx, nz)
         mesh = M.from_mpas_file(atm_mesh) if atm_mesh else M.icosahedral(level)
         cache = Path(data_dir or G.default_dir()) / "remap"
-        return cls(grid, mesh, R.build(grid, mesh, cache_dir=cache), **kw)
+        model = cls(grid, mesh, R.build(grid, mesh, cache_dir=cache), **kw)
+        model.grid_name = name
+        return model
 
     @classmethod
-    def real(cls, case_dir, *, atm_mesh=None, **kw):
-        """A real-Earth case written by ``gpuwm-ocean init`` (``grid.bin``, ``start.npz``)."""
+    def real(cls, case_dir, *, atm_mesh=None, air: str | None = None, **kw):
+        """A real-Earth case written by ``gpuwm-ocean init`` (``grid.bin``, ``start.npz``).
+
+        ``air``: ``"analysed"`` (the case's air table, ``air.npz``), ``"standin"`` (the slab
+        relaxed to the start day's air), or None (the default): analysed when the case has its
+        air table, else the stand-in."""
         case_dir = Path(case_dir)
+        if air not in (None, "analysed", "standin"):
+            raise ValueError(f"air must be 'analysed' or 'standin', got {air!r}")
+        table = case_dir / "air.npz"
+        if air == "analysed" and not table.exists():
+            raise ValueError(f"{case_dir} has no analysed air (air.npz): build it with gpuwm-ocean init --days N")
+        if air != "standin" and table.exists():
+            kw["air_table"] = table
         grid = G.load_real(case_dir / "grid.bin")
         G.refuse_res(180.0 / int(grid["ny"]))     # a case built before the refusal is refused too
         meta = np.load(case_dir / "start.npz")
@@ -282,13 +327,14 @@ class CoupledOceanIce:
                    if "air_T_atm" in meta.files else None)
         model = cls(grid, mesh, R.build(grid, mesh, cache_dir=case_dir / "remap"), air_targets=targets, **kw)
         model.case_dir = case_dir
+        model.grid_name = None
         return model
 
     def config(self) -> dict:
         from . import params as P
         changed = {k: v for k, v in self.params.items() if v != P.PARAMETERS[k].default}
         return {"grid": G.describe(self.grid), "air_mesh": self.mesh["name"], "air_cells": self.n_atm,
-                "air": "stand-in: a single-level slab relaxed to fixed target fields, not an atmosphere model",
+                "air": _air_name(self), "air_table": _air_table_summary(self),
                 "dt_s": self.dt, "n_bt_sub": self.n_bt_sub, "n_adv_sub": self.n_adv_sub, "polar_filter_passes": self.polar_filter_passes, "polar_filter_dx_m": self.polar_filter_dx_m, "dx_eff_min_m": self.dx_eff_min_m, "n_evp": self.n_evp, "n_ice_layers": self.n_ice,
                 "Ah": self.Ah, "kappa_h": self.kappa_h, "precision": "float64",
                 "numerics": "strict" if self.rt.strict else "default",
@@ -316,6 +362,9 @@ class CoupledOceanIce:
             ocean = G.idealized_ocean_state(self.grid)
             ice = G.idealized_ice_state(self.grid, self.n_ice)
             air = self.standin_air(day_of_year)
+        if self.air_table is not None:       # the analysed air at the start; the clock back to it
+            self.time_s = 0.0
+            air = {k: v.get() for k, v in self.air_table.at(0.0).items()}
         f64 = lambda a: cp.asarray(np.ascontiguousarray(a, dtype=np.float64))  # noqa: E731
         return {"ocean": {k: f64(v) for k, v in ocean.items()}, "ice": {k: f64(v) for k, v in ice.items()},
                 "air": {k: f64(v) for k, v in air.items()}, "q_frazil": self.cp.zeros((self.ny, self.nx))}
@@ -633,6 +682,27 @@ class CoupledOceanIce:
         air_new = self._air(air, sfc)
         return {"ocean": oc_new, "ice": ice_new, "air": air_new, "q_frazil": q_frazil}, f_oc
 
+    def prepare(self) -> dict | None:
+        """Make the fast forward path ready now instead of inside the first run: compile its
+        kernels (or load them from CuPy's kernel cache, which keeps them across processes) and
+        capture its CUDA graphs. Returns ``{"seconds": ..., "compiled": n}`` (n: kernel modules
+        compiled now rather than loaded from the cache), or None when unrecorded runs take the
+        reference kernels (they compile each kernel at its first launch)."""
+        if not self.fast:
+            return None
+        from . import fast_forward as F
+        cp = self.cp
+        before = F.cache_entries()
+        cp.cuda.Device().synchronize()
+        t0 = time.perf_counter()
+        if getattr(self, "_fast", None) is None:
+            self._fast = F.FastForward(self)
+        self._fast._ensure_graphs(bool(self.runoff_on))
+        cp.cuda.Device().synchronize()
+        after = F.cache_entries()
+        compiled = len(after - before) if (before is not None and after is not None) else None
+        return {"seconds": time.perf_counter() - t0, "compiled": compiled, "cache": F.cache_dir()}
+
     def run(self, state: dict, steps: int, *, record: bool = False, every=None, fast: bool | None = None):
         """``steps`` steps from ``state``. With ``record`` the operations are kept for the
         adjoint and tangent-linear (returned second; None otherwise). ``every(i, state, fluxes)``
@@ -641,6 +711,15 @@ class CoupledOceanIce:
         run always runs the reference kernels, the ones the derivatives are of. On the fast path
         ``every`` is handed the run's own buffers."""
         use_fast = self.fast if fast is None else bool(fast)
+        tab = self.air_table
+        t0 = self.time_s
+        if tab is not None and steps > 0:
+            t_end = t0 + steps * self.dt
+            if t_end > tab.end_s + 1e-6:
+                raise ValueError(
+                    f"the analysed air covers {tab.end_s / 86400.0:g} days of this case and the run would end at day "
+                    f"{t_end / 86400.0:g}: build the case with more days (gpuwm-ocean init --days N), or run the "
+                    "stand-in air (air='standin', --air standin)")
         if use_fast and not record:
             from . import fast_forward as F
             if self.rt.strict:
@@ -649,16 +728,31 @@ class CoupledOceanIce:
                 raise ValueError(F.SMOOTH_REFUSAL)
             if getattr(self, "_fast", None) is None:
                 self._fast = F.FastForward(self)
-            return self._fast.run(state, steps, every=every), None
+            before = None
+            if tab is not None:
+                tab.forget()           # the run loads its buffers from ``state`` first
+                # the analysed air of each step's start, written into the run's own buffers
+                def before(i, cur):
+                    tab.fill(t0 + i * self.dt, cur["air"], keep=True)
+            out = self._fast.run(state, steps, every=every, before=before)
+            if tab is not None and steps > 0:
+                tab.fill(t0 + steps * self.dt, out["air"])
+                self.time_s = t0 + steps * self.dt
+            return out, None
         rec = Recording() if record else None
         self.rt.recording = rec
         try:
             for i in range(steps):
+                if tab is not None:      # new arrays: a recorded step keeps the ones it read
+                    state = {**state, "air": tab.at(t0 + i * self.dt)}
                 state, fl = self.step(state)
                 if every is not None:
                     every(i + 1, state, fl)
         finally:
             self.rt.recording = None
+        if tab is not None and steps > 0:
+            state = {**state, "air": tab.at(t0 + steps * self.dt)}
+            self.time_s = t0 + steps * self.dt
         return state, rec
 
     # -- derivatives ---------------------------------------------------------------------
@@ -779,6 +873,26 @@ def budgets(model: CoupledOceanIce, state: dict) -> dict:
     if model.runoff_on:  # the rivers' inflow (m3/s) at the model's runoff date
         out["runoff_m3_s"] = float(cp.sum(model.runoff_field * g["area_t"]))
     return out
+
+
+def _air_name(model) -> str:
+    if model.air_table is not None:
+        return ("analysed: NOAA GFS near-surface air every 6 hours, prescribed (2 m temperature and humidity, "
+                "10 m wind and surface pressure linear in time; 6-hour mean downward short and long wave and "
+                "precipitation), read at the model's clock")
+    return "stand-in: a single-level slab relaxed to fixed target fields, not an atmosphere model"
+
+
+def _air_table_summary(model):
+    tab = model.air_table
+    if tab is None:
+        return None
+    kinds: dict[str, int] = {}
+    for s in tab.source:
+        kinds[s.split(" ", 1)[0]] = kinds.get(s.split(" ", 1)[0], 0) + 1
+    first = next((s for s in tab.source if not s.startswith(("analysis", "analysed"))), None)
+    return {"records": int(tab.t.size), "days": tab.end_s / 86400.0, "kinds": kinds,
+            "first_record_not_analysed": first}
 
 
 def _forward_name(model) -> str:

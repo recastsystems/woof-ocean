@@ -347,8 +347,10 @@ extern "C" __global__ void seaice_thermo_multilayer(
     real v_excess = fmax((real)0.0, -v_prov);
     real q_exc = v_excess * rho_ice * L_f / dt;
 
-    // Snow smoothly vanishes if all ice melts
-    real ice_keep = v_out / (v_out + (real)1.0e-4);
+    // Snow, area and layer temperatures go smoothly with the last of the ice, v^2 / (v^2 + eps^2)
+    // with eps = 1e-4 m: 1 to within (eps / v)^2 for any ice there is. (v / (v + eps) took eps / v
+    // of the area every step: about 2 % a day of a loose pack 0.4 m thick, for nothing.)
+    real ice_keep = (v_out * v_out) / (v_out * v_out + (real)1.0e-8);
     real s_out = s_3 * ice_keep;
 
     // Ice area update (Hibler 1979 / Semtner 1976)

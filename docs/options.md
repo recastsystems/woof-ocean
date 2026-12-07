@@ -2,7 +2,10 @@
 
 **The forward.** Since 0.1.1, `run` and `real` (and a Python model's unrecorded runs) take the
 fast forward path: fused float64 kernels launched as CUDA graphs (below). `GPUWM_OCEAN_FAST=0`
-takes the reference kernels instead, the forward of 0.1.0. The two differ at round-off.
+takes the reference kernels instead, the forward of 0.1.0. The two differ at round-off. `run`
+and `real` name the forward they take in one line on stderr, whatever selected it (the
+default, `GPUWM_OCEAN_FAST`, `--strict`, `--smooth-forward`), and `run.json` / `real.json`
+record it (`config.forward`).
 
 Everything else on this page is **off by default** and **experimental**. With none of it
 switched on, a run is byte for byte the run without these options (checked: "Proofs" below).
@@ -83,8 +86,48 @@ a warm-up, the same real cases of 2026-11-08 (5 Dec 2026):
 | 1 degree, dt 900 s | 22.1 ms a step | 6.5 ms a step (3.4 times) | 2.12 s / 0.63 s | 0.63 / 0.68 GiB |
 | 0.25 degree, dt 600 s | 240 ms a step | 75 ms a step (3.2 times) | 34.6 s / 10.8 s | 10.3 / 10.7 GiB |
 
-The first fast run of a model also compiles the fused kernels and captures the graphs (a few
-seconds); later runs of the same model reuse them.
+The first fast run of a model also compiles the fused kernels and captures the graphs; later
+runs of the same model reuse them. The compiled kernels are kept in CuPy's kernel cache
+(`~/.cupy/kernel_cache`, or `CUPY_CACHE_DIR`), so only the first run on a card compiles: it says
+so in one line on stderr, and `run.json` gives the time apart from the steps (`setup_s`, the
+steps in `wall_s`). The graphs are captured again in each new process, which takes little: the
+README's 5 degree run (`run --grid idealized-5deg --days 2`) on a 32 GB sm_120 card, with an
+empty kernel cache, took 4.21 s to compile and capture before its 96 steps and 0.05 s for the
+steps; run again in a new process, 0.04 s and 0.06 s (6 Dec 2026, gpuwm 3.0.11).
+
+### What the fast forward path is made of
+
+The fast forward path is the package's fastest supported forward, and it is the default: a plain
+`run`, `real` or `bench` takes it, and no other switch makes the forward faster. Its one switch is
+`GPUWM_OCEAN_FAST` (`0` for the reference kernels). Its fused kernels, all float64, in
+`gpuwm_ocean/kernels/fast/ocean_fast.cu` (the list `FAST_KERNELS` in `gpuwm_ocean/fast_forward.py`
+names the same kernels; tests/test_bench.py checks the two lists against each other both ways):
+
+| Kernel | What it does in a step |
+|---|---|
+| `ocean_fast_bulk_post` | the bulk fluxes' sign and scale for the ocean, in one launch |
+| `ocean_fast_qns_fix` | the basal heat correction of the non-solar heat flux |
+| `ocean_fast_add_runoff` | the rivers joining the fresh-water flux |
+| `seaice_evp_prep_fast` | the ice strength and the sea-level slope, once a step instead of once a subcycle |
+| `seaice_evp_stress_fast` | the EVP stress of each subcycle, with open water skipped |
+| `seaice_evp_momentum_accum_fast` | the ice momentum of each subcycle, adding the mean ice-ocean stress as it goes |
+| `ocean_bt_step_eta_accum_fast` | the barotropic sea level of each substep, adding the mean transports as it goes |
+| `ocean_bt_step_uv_fast` | the barotropic velocity of each substep, the grid's reciprocals taken once |
+| `ocean_baroclinic_mom_u_fast` | the baroclinic u momentum, the column pressure integrated once a column |
+| `ocean_baroclinic_mom_v_fast` | the baroclinic v momentum, beside u on a second stream |
+| `ocean_kpp_mixing_fast` | the K-profile mixing, its column scans in one pass |
+| `ocean_tracer_face_mean_fast` | the tracers at the cell faces, for the transport |
+| `ocean_tracer_face_flux_fast` | each horizontal tracer face flux, computed once |
+| `ocean_tracer_div_w_fast` | the flux divergence and the vertical velocity |
+| `ocean_tracer_vert_mix_fast` | the vertical tracer step (advection, mixing, frazil) |
+| `ocean_polar_filter_vel_band_fast` | the polar filter of the velocities, on the filtered rows only |
+| `ocean_polar_filter_tracers_band_fast` | the polar filter of the tracers, on the filtered rows only |
+| `ocean_polar_copy_band_fast` | the copies of the polar filter's rows |
+
+The whole step runs from fixed buffers as two CUDA graphs that alternate (state A to state B,
+then B to A), so a run makes no array and Python launches one graph a step. The equation of
+state, the ice transport and thermodynamics, the barotropic reconciliation, the coupler and the
+air are the reference kernels inside the same graphs.
 
 Where the reference kernels run instead:
 
@@ -114,7 +157,13 @@ kernels it replaces reach the fused kernels, and the rivers follow `set_date` du
 
 ## The stand-in atmosphere
 
-The air above the ocean is a **stand-in**, not an atmosphere model: one level of air per cell
+A real case runs the **analysed air** by default since 0.1.2: NOAA GFS near-surface air every 6
+hours through the run, prescribed (docs/ocean.md, "The air"). The stand-in below is the air of
+the idealized grids, of `adjoint-test` and `sensitivity`, and of a real case run with
+`--air standin` (Python `CoupledOceanIce.real(case, air="standin")`); the three `air_relax_*`
+parameters act on it only.
+
+The stand-in is not an atmosphere model: one level of air per cell
 of a mesh, whose temperature, humidity and wind take the surface fluxes, mix with neighbours,
 and are pulled back to fixed target fields (the idealized grids' analytic fields, or the GFS
 start for a real case). Shortwave, longwave, precipitation and pressure are held at their

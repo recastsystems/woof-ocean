@@ -378,6 +378,16 @@ against them.
   1.003 at 3e-7. At 1e-7 (1.032) the change in J, 1.1e-7, is ten times the six-step forward floor (8
   sigma, 1.1e-8), too close to it to judge to 2 %. It is a switch, not a wrong term.
 
+- `real-1deg 6 field:ocean/S:smooth`, the release gate of 0.1.2 on a 96 GB sm_120 card (the case of
+  2026-11-08 built by 0.1.2, whose GRIB2 reader gives the stand-in air float32 values; the 6 Dec gate of
+  the 0.1.2 forward work on a 32 GB sm_120 card, with the case built by the earlier reader, had no fail over
+  6 steps): KPP level changes and frazil switches are counted at every size from 1 down to 1e-6 (8,410 at
+  1, 15 at 1e-4, 1 at 1e-6) and at none of the two sizes below. Central differences over the adjoint's
+  derivative (562.78) are 0.75 to 0.85 from 1 to 1e-2, swing between -11.9 and 1.04 from 3e-3 to 1e-6 as
+  the switches thin out, and are 1.000008 at 3e-7 and 0.99999 at 1e-7, where nothing switches. It is the
+  forward's switches crossed by the smooth salinity direction, not a wrong term; the same direction passes
+  over one step.
+
 These are the fails among the earlier receipts' own directions. Other white-noise ocean
 directions (salinity, the ocean group, the whole state) and other responses cross the same
 switches over 6 steps on the real grid, so this list is a sample of the directions that fail

@@ -1,0 +1,7 @@
+{
+  "name": "adjoint-1deg-release",
+  "kind": "adjoint-test",
+  "title": "the adjoint test at the release-cut size on the 1 degree case: tangent-linear and adjoint checks G1 to G4 and the checkpoints",
+  "case": {"date": "2025-11-08", "res": "1", "start": "woa", "air": "standin"},
+  "adjoint": {"spinup_steps": 96, "windows": [1, 6], "release": true}
+}

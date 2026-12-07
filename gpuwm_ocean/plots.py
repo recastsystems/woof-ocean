@@ -14,17 +14,69 @@ sea-ice thickness, sea-surface height); a gradient gives the globe and a close v
 box, on a scale symmetric about zero. Each map is stamped with its valid time: a real case's date
 plus the simulated time, or, on the idealized grids (which have no date), 2000-01-15 plus the
 simulated time (the stand-in air's day 15).
+
+Each batch of maps (a state's five, a gradient's globe and box) prints one line on stderr; the
+renderer's own lines are held back unless :data:`VERBOSE` (``--verbose``), and shown when it
+fails.
 """
 from __future__ import annotations
 
+import contextlib
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
+import sys
+import tempfile
+import time
 
 import numpy as np
 
 #: the idealized grids' stamp (they have no date): the stand-in air's day 15
 IDEALIZED_EPOCH = "2000-01-15T00:00:00Z"
+
+#: whether the renderer's own lines are shown (``--verbose``): its record of each map (a JSON line
+#: on stdout), the device it drew on (a line on stderr for each map) and the renderer it found.
+#: Off by default: each batch of maps then prints one summary line on stderr instead, and the
+#: renderer's lines are shown only when it fails.
+VERBOSE = False
+
+
+@contextlib.contextmanager
+def _renderer_output():
+    """Hold what the renderer and its finder write to stdout and stderr (file descriptors 1 and
+    2, which the renderer's process inherits) unless :data:`VERBOSE`; yields a function that
+    returns the held text."""
+    if VERBOSE:
+        yield lambda: ""
+        return
+    sys.stdout.flush()
+    sys.stderr.flush()
+    with tempfile.TemporaryFile() as held:
+        saved = os.dup(1), os.dup(2)
+        try:
+            os.dup2(held.fileno(), 1)
+            os.dup2(held.fileno(), 2)
+
+            def text():
+                sys.stdout.flush()
+                sys.stderr.flush()
+                held.seek(0)
+                return held.read().decode("utf-8", "replace")
+            yield text
+        finally:
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os.dup2(saved[0], 1)
+            os.dup2(saved[1], 2)
+            os.close(saved[0])
+            os.close(saved[1])
+
+
+def _summary(pngs: list, out: Path, t0: float, names) -> None:
+    """The one line a batch of maps prints (stderr)."""
+    print(f"maps: {len(pngs)} drawn under {out} in {time.perf_counter() - t0:.1f} s ({', '.join(names)})",
+          file=sys.stderr, flush=True)
 
 #: the state's products: CF variable -> (title, units, scale). A scale is ten increasing level
 #: edges, or {"half_range": h} for a scale symmetric about zero. Ice under 15 % (the ice edge's
@@ -109,20 +161,23 @@ def write_cf(grid: dict, fields: dict, path: Path, valid: str) -> Path:
 def render(nc: Path, rows: list[dict], out_dir: Path, valid: str, bounds=None) -> list[Path]:
     """Draw each row's field of ``nc`` with gpuwm's renderer; returns the PNG files."""
     from gpuwm.rustwx import run_cf_renderer
-    exe = renderer()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     table = out_dir / "cf-products.json"
     table.write_text(json.dumps(rows, indent=1) + "\n")
     pngs = []
-    for row in rows:
-        name = row["names"][0]
-        dest = out_dir / name.lower()
-        rc = run_cf_renderer(exe, Path(nc), variable=name, out_dir=dest, valid=valid, table=table,
-                             bounds=bounds, size=(1600, 900))
-        if rc != 0:
-            raise RuntimeError(f"gpuwm's renderer failed on {name} of {nc} (exit {rc})")
-        pngs += sorted(dest.rglob("*.png"))
+    with _renderer_output() as held:
+        exe = renderer()
+        for row in rows:
+            name = row["names"][0]
+            dest = out_dir / name.lower()
+            rc = run_cf_renderer(exe, Path(nc), variable=name, out_dir=dest, valid=valid, table=table,
+                                 bounds=bounds, size=(1600, 900))
+            if rc != 0:
+                said = held()
+                raise RuntimeError(f"gpuwm's renderer failed on {name} of {nc} (exit {rc})"
+                                   + (f"; it said:\n{said.rstrip()}" if said.strip() else ""))
+            pngs += sorted(dest.rglob("*.png"))
     return pngs
 
 
@@ -139,9 +194,12 @@ def state_maps(grid: dict, host_state: dict, out: Path, title: str, valid: str) 
     # a field with nothing to draw (no ice anywhere) has no map
     fields = {k: v for k, v in fields.items() if np.isfinite(np.where(wet, v, np.nan)).any()}
     out = Path(out)
+    t0 = time.perf_counter()
     nc = write_cf(grid, fields, out.with_suffix(".nc"), valid)
     rows = [_row(n, f"{STATE_PRODUCTS[n][0]}, {title}", STATE_PRODUCTS[n][1], STATE_PRODUCTS[n][2]) for n in fields]
-    return render(nc, rows, out, valid)
+    pngs = render(nc, rows, out, valid)
+    _summary(pngs, out, t0, [n.lower() for n in fields])
+    return pngs
 
 
 def gradient_map(grid: dict, field: np.ndarray, out: Path, title: str, region=None,
@@ -155,9 +213,11 @@ def gradient_map(grid: dict, field: np.ndarray, out: Path, title: str, region=No
     lim = float(np.percentile(nz, 99)) if nz.size else 1.0
     big = float(nz.max()) if nz.size else 0.0
     out = Path(out)
+    t0 = time.perf_counter()
     nc = write_cf(grid, {"GRADIENT": f}, out.with_suffix(".nc"), valid)
     row = _row("GRADIENT", f"{title} (largest magnitude {big:.3g})", "1", {"half_range": lim if lim > 0 else 1.0})
     pngs = render(nc, [row], out / "globe", valid)
+    names = ["gradient: globe"]
     if region is not None:
         la0, la1, lo0, lo1 = (float(v) for v in region)
         w, e = ((lo0 - 15.0 + 180.0) % 360.0) - 180.0, ((lo1 + 15.0 + 180.0) % 360.0) - 180.0
@@ -165,4 +225,6 @@ def gradient_map(grid: dict, field: np.ndarray, out: Path, title: str, region=No
             e += 360.0
         bounds = f"{w:g},{e:g},{max(-90.0, la0 - 12.0):g},{min(90.0, la1 + 12.0):g}"
         pngs += render(nc, [row], out / "box", valid, bounds=bounds)
+        names.append("response box")
+    _summary(pngs, out, t0, names)
     return pngs

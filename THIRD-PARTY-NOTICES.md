@@ -41,7 +41,7 @@ These are dependencies, each under its own licence. None of their code is in thi
 | gpuwm (`gpuwm.ad`: derivative launcher, checkpoint schedule, check definitions; the generator `cuda-ad-gen` that wrote `kernels/generated`) | always | Apache-2.0 |
 | NumPy | always | BSD-3-Clause |
 | CuPy, with NVIDIA's CUDA runtime compiler (NVRTC) and nvJitLink wheels | `[gpu-cu13]` | CuPy: MIT. The NVIDIA wheels: NVIDIA's proprietary CUDA licence; they are downloaded from the package index by pip, not redistributed here |
-| netCDF4, pygrib | `[real]` | MIT |
+| netCDF4 | `[real]` | MIT |
 | Matplotlib | `[maps]` | Matplotlib licence (PSF-based) |
 | pytest | `[test]` | MIT |
 

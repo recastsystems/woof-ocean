@@ -11,6 +11,12 @@ gpuwm-ocean sensitivity --grid idealized-5deg --spinup-steps 1440 --steps 6 \
     --response sst:35,60,300,350 --out sens5
 ```
 
+The derivative tools (`sensitivity`, `adjoint-test`, and Python's recorded runs through them) run
+the stand-in air, the air slab, on a real case too: their runs restart from saved states many times,
+and the stand-in has no clock, so every restart sees the same air. A real case's default forward
+since 0.1.2 runs the analysed air instead (docs/ocean.md, "The air"); `--air analysed` is refused
+here by name. A gradient is of the model with the stand-in air.
+
 This runs the model for `--spinup-steps`, then a window of `--steps`, and writes the gradient
 of the response at the end of the window with respect to every field at its start:
 

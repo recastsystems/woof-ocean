@@ -11,7 +11,7 @@ build-backend = "setuptools.build_meta"
 # install lines in one go). The import package (gpuwm_ocean) and the command (gpuwm-ocean) do
 # not follow it.
 name = "recast-woof-ocean"
-version = "0.1.1"
+version = "0.1.2"
 description = "Experimental differentiable ocean and sea-ice model on the GPU, with its tangent-linear and adjoint"
 readme = "README.md"
 license = "Apache-2.0"
@@ -43,11 +43,11 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/recastsystems/woof-ocean"
-Changelog = "https://github.com/recastsystems/woof-ocean/blob/v0.1.1/CHANGELOG.md"
+Changelog = "https://github.com/recastsystems/woof-ocean/blob/v0.1.2/CHANGELOG.md"
 
 [project.optional-dependencies]
 gpu-cu13 = ["gpuwm[gpu-cu13]>=3.0.8,<3.1"]
-real = ["netCDF4>=1.6", "pygrib>=2.1.5"]
+real = ["netCDF4>=1.6"]
 # maps are drawn by gpuwm's Rust renderer (in the gpuwm wheel); the extra is kept, empty, so
 # older install lines still work
 maps = []
@@ -61,7 +61,7 @@ gpuwm-ocean = "gpuwm_ocean.cli:main"
 # that carries package data named here.
 packages = ["gpuwm_ocean", "gpuwm_ocean.ad", "gpuwm_ocean.data",
             "gpuwm_ocean.kernels", "gpuwm_ocean.kernels.smooth", "gpuwm_ocean.kernels.generated",
-            "gpuwm_ocean.kernels.fast"]
+            "gpuwm_ocean.kernels.fast", "gpuwm_ocean.recipes"]
 
 [tool.setuptools.package-data]
 # Every file under gpuwm_ocean/ that is not Python must match a line here, or an installed
@@ -69,7 +69,7 @@ packages = ["gpuwm_ocean", "gpuwm_ocean.ad", "gpuwm_ocean.data",
 # release build checks the built wheel against the source distribution). libexec holds the two
 # programs setup.py builds.
 gpuwm_ocean = ["kernels/*.cu", "kernels/smooth/*.cu", "kernels/fast/*.cu", "kernels/spec.json", "kernels/generated/*.cu", "kernels/generated/*.json",
-               "libexec/gpuwm-ocean-*"]
+               "libexec/gpuwm-ocean-*", "recipes/*.json"]
 "gpuwm_ocean.data" = ["pins.json", "straits.tsv", "rivers-dai2017.tsv"]
 
 [tool.pytest.ini_options]

@@ -1,0 +1,7 @@
+{
+  "name": "forward-1deg-30d",
+  "kind": "forward",
+  "title": "the 1 degree global ocean and sea ice, 30 days forward, surface fields every day",
+  "case": {"date": "2025-11-08", "res": "1", "start": "woa", "air": "analysed"},
+  "run": {"days": 30, "warmup_steps": 12, "output_every_days": 1, "end_state": true}
+}

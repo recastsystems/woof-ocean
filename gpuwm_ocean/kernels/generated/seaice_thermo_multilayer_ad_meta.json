@@ -1,6 +1,6 @@
 {
   "source": "gpuwm_ocean/kernels/seaice_thermo_multilayer.cu",
-  "source_sha256": "edb5df0139dac4bcdcccfe89e2a049ea58e0a93ad4c0b3f5383ab9446bbc66f1",
+  "source_sha256": "346996153b1c1ecd22236c5292c3230046726cacea817d860ee506fb40002f82",
   "scalar_type": "real",
   "kernels": [
     {

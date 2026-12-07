@@ -1,7 +1,7 @@
 # gpuwm-ocean: grids, and the real-Earth start
 
 What the model's grids are, how a real-Earth case is made from public data, what is in the
-case's two files, and how to put a different start in their place.
+case's two files, restarts, and how to put a different start in their place.
 
 ## The ocean grid
 
@@ -21,7 +21,7 @@ pressure steps use `dz_frac[k] H` (a linear free surface).
 | `idealized-5deg` | 36 x 72 x 12 | 1,800 s | 82 S to 82 N, rectangular continents, analytic sea floor 300 to 4,500 m, analytic start, perpetual 15 January. A test grid. |
 | `idealized-1deg` | 180 x 360 x 20 | 1,800 s | the same at 1 degree |
 | real, `--res 1` | 180 x 360 x 30 | 900 s | 40,283 wet cells on 2026-11-08 (the Mediterranean, Black and Red Seas in) |
-| real, `--res 0.5` | 360 x 720 x 30 | | **refused by name in 0.1.0 and 0.1.1** (the Sumatra slope current, below) |
+| real, `--res 0.5` | 360 x 720 x 30 | | **refused by name in 0.1.0 to 0.1.2** (the Sumatra slope current, below) |
 | real, `--res 0.25` | 720 x 1440 x 30 | 600 s (the step limit, below) | 640,948 wet cells on 2026-11-08 (the Mediterranean and the Black Sea in); sea floor smoothed to rx0 0.10 (below) |
 
 **0.25 degree and the slope limit; 0.5 degree refused.** With the 30 stretched levels the deepest levels of a
@@ -30,7 +30,7 @@ the steep Sumatra slope off Simeulue grew day by day into a fast current. So off
 resolution, 0.10 at 0.25 degree and 0.20 at 1 and 0.5 degree, and on the shelves it is 0.35 at every resolution
 (step 7). At 0.5 degree, at 0.20, the same current grows along the Sumatra margin, and both cures tried (rx0 0.10,
 or a deeper-water limit) cost the deep basins or the slopes elsewhere, so **0.5 degree is refused by name in
-0.1.0 and 0.1.1.**
+0.1.0 to 0.1.2.**
 
 **The step limit.** Each grid has a step limit: a Courant number of 0.5 for a 2.5 m/s current
 across its narrowest wet cell (`gpuwm_ocean.model.step_limit`). At 0.25 degree it is 786 s
@@ -166,7 +166,7 @@ the options.
 
 ## The air mesh
 
-The stand-in atmosphere lives on the package's own icosahedral Voronoi mesh
+The air (analysed or the stand-in slab) lives on the package's own icosahedral Voronoi mesh
 (`gpuwm_ocean.mesh.icosahedral(level)`, `10 * 4**level + 2` cells): level 4 (2,562 cells,
 about 480 km) with the 5-degree grid, level 5 (10,242 cells, about 240 km) with the
 1-degree and real grids. `--atm-mesh FILE` reads an MPAS-format grid file instead
@@ -182,8 +182,8 @@ area integrals are kept to rounding.
 ## The real-Earth start
 
 ```
-gpuwm-ocean fetch --date 2026-11-08                     # about 1 GB from NOAA, kept
-gpuwm-ocean init --date 2026-11-08 --res 1 --out case1
+gpuwm-ocean fetch --date 2026-11-08                     # about 1 GB from NOAA, kept; the air for 30 days
+gpuwm-ocean init --date 2026-11-08 --res 1 --out case1  # --days N: the days of air the case holds (30)
 gpuwm-ocean run --case case1 --days 10 --maps --out r1
 ```
 
@@ -200,12 +200,12 @@ not an ocean analysis.**
 | Boundary-layer depth | none | 20 m everywhere; diagnosed from the first step on. |
 | Ice concentration | OISST v2.1 of the day | Cells under 0.15 are set to no ice. |
 | Ice thickness, snow, ice temperatures | **assumed: no source gives them** | 1.5 m of ice and 0.15 m of snow in the north, 0.8 m and 0.05 m in the south; surface temperature `min(GFS 2 m temperature, 271 K)`; layer temperatures linear from the surface to -1.8 C. |
-| The stand-in atmosphere | NOAA GFS 1 degree, 00 UTC cycle of the day | 2 m temperature and humidity, 10 m wind and surface pressure at f006; downward shortwave, longwave and precipitation as the mean of the 6-hourly averages f006 to f024. The stand-in relaxes to this one day for the whole run: no diurnal or seasonal cycle. |
+| The analysed air (the default air of a run) | NOAA GFS 1 degree, the 00 UTC cycle of each day of the run (`air.npz`) | Every 6 hours: 2 m temperature and specific humidity, 10 m wind and surface pressure (instantaneous, linear in time between them), and the 6-hour means of downward shortwave, longwave and precipitation (held over their 6 hours), from the hours 6 to 24 of the day's own cycle; the start from the 00 UTC analysis. A day with no cycle yet (the run goes past today: a forecast) takes the newest complete cycle's forecast at its lead, and past its last hour (384 h) holds that hour; `case.json` (`air`) counts each kind. Only these eight records are downloaded from each file (by byte range from NOAA's `.idx` inventory, about 0.6 MB a file). |
+| The stand-in atmosphere (`--air standin`) | NOAA GFS 1 degree, 00 UTC cycle of the day | 2 m temperature and humidity, 10 m wind and surface pressure at f006; downward shortwave, longwave and precipitation as the mean of the 6-hourly averages f006 to f024. The stand-in relaxes to this one day for the whole run: no diurnal or seasonal cycle. |
 
-What follows from that is measured in docs/ocean.md: under the stand-in the ocean takes up
-about 85 W/m2 and the area-mean sea-surface temperature rises about 1 C in 10 days (the 1
-degree case of 2026-11-08), and the ice area falls. Drive the ocean from a real atmosphere
-through the coupling interface before reading its output as a forecast.
+What follows from each air is measured in docs/ocean.md ("The air"). Under the stand-in the sea
+warms by about 2.6 K against NOAA's analysis in 30 days; under the analysed air it stays within a
+few tenths of a kelvin of it.
 
 `case.json` records every source file with its sha256, the assumed values, the wet-cell
 count and the ranges of the starting fields.
@@ -253,7 +253,7 @@ folder it was built from.
 
 ## The case folder
 
-A case is a folder with two files the model reads, and two reports.
+A case is a folder with three files the model reads, and two reports.
 
 **`grid.bin`** (little-endian): 8 bytes naming the grid program that built it, `RGRD` and its
 number in four digits (`RGRD0010` in 0.1.0; a grid of an older program is refused by name, with
@@ -289,15 +289,89 @@ air arrays hold one value per air cell.
 | `air_p_atm`, `air_swdn_atm`, `air_lwdn_atm`, `air_precip_atm` | `(n_air,)` | Pa, W/m2, W/m2, kg/m2/s: held for the whole run |
 | `mesh_level` | scalar | the icosahedral level of the air mesh (5) |
 
+**`air.npz`** (NumPy, float64): the analysed air, one record every 6 hours from the start.
+
+| Name | Shape | Unit |
+|---|---|---|
+| `t_s` | `(n_records,)` | seconds from the start: 0, 21,600, ... |
+| `T_atm`, `q_atm`, `u_atm`, `v_atm`, `p_atm` | `(n_records, n_air)` | K, kg/kg, m/s, Pa: instantaneous at each record, linear in time between them |
+| `swdn_atm`, `lwdn_atm`, `precip_atm` | `(n_records, n_air)` | W/m2, W/m2, kg/m2/s: the mean of the 6 hours that end at the record (record 0 holds record 1's) |
+| `source` | `(n_records,)` | text: `analysis`, `analysed`, `forecast` or `held`, the cycle and the forecast hour |
+
+A run may be as long as its case's air; a longer one is refused by name (build the case with
+more `--days`, or run `--air standin`). A case built by 0.1.1 has no `air.npz`: a run of it is
+refused by name too (run `init` again, or `--air standin`).
+
 **`case.json`** and **`bathy.json`** are the reports of `init` and of the grid program.
 `remap/` appears beside them at the first run (the cached weights).
 
+## Restarts
+
+`run` and `real` write `restart.npz` beside their record (`--no-restart` skips it), and
+`run --restart FILE` continues from it for `--days` or `--steps` more:
+
+```
+gpuwm-ocean real --date 2025-11-08 --res 1 --days 15 --air-days 30 --out first
+gpuwm-ocean run --restart first/restart.npz --days 15 --out second
+```
+
+**A run continued from its restart is the run that was never stopped, to the byte**, in a new
+process, on either forward. Measured on the real 1 degree case of 2026-11-08 (0.1.2, gpuwm
+3.0.11, a 32 GB sm_120 card): 15 days and then 15 days from the restart gave the end state of
+30 days straight, the same sha256, with the fast forward path (the default) and with
+`GPUWM_OCEAN_FAST=0`, through `run --case` and through `real` (the stand-in air). On the analysed
+air, the default of a real case: on the real 1 degree case of 2025-11-08 (gpuwm 3.0.12, a 32 GB
+sm_120 card), the two lines above gave the end state of `real --days 30 --air-days 30`, the same
+sha256, with the fast forward path and with `GPUWM_OCEAN_FAST=0`.
+
+On the analysed air the restart carries the clock: the continued run reads the air of its own
+days, so the case must hold the air of both parts (`real --air-days N`, or `init --days N`). A
+continued run that would end past the case's air is refused by name before any step.
+
+A restart file holds everything the next step reads:
+
+| In `restart.npz` | |
+|---|---|
+| `ocean_T` to `ocean_hbl`, `ice_ice_conc` to `ice_sig12`, `air_T_atm` to `air_precip_atm` | every array of the state, under the names of `start.npz` (the table above) |
+| `q_frazil` | the frazil heat the last ocean step formed, which the next ice step takes in (a `start.npz` has no place for it: a start begins with none) |
+| `target_T`, `target_q`, `target_u`, `target_v` | the air slab's relaxation targets, apart from the air's state (in a `start.npz` the air fields are both; after a step they differ) |
+| `meta` | the clock (steps since the start, the step length, the start date, the valid time), the river runoff's date, the forward that wrote it, the air it ran on (analysed or stand-in), the model's settings, the sha256 of the grid, the air mesh, the remapping weights and the state, and the release that wrote it |
+
+The continued run counts its steps and days from the start of the first part: its maps carry
+the valid time, `--every` prints at the same steps as one run would, and the river runoff takes
+the same days. The case or grid is the restart's own unless `--case` or `--grid` names it (a
+case folder that moved).
+
+Refused by name, before any step, because the continued run would not be the uninterrupted
+one: a restart written by another release; one of another grid (another shape, or the same
+shape with other depths, masks or faces), another air mesh, or other remapping weights; one
+written by the other forward (the fast forward path and the reference kernels differ at
+round-off; `--strict` continues only a strict restart, and only `--strict` continues one); one
+written with another step length, named parameter, smoothed variant or river runoff; one written
+on the other air (analysed or stand-in; a real case run on the stand-in air is continued on it
+without `--air`); and a copy whose arrays do not match the sha256 written beside them. A `start.npz` or an `end_state.npz`
+given to `--restart` is refused too: they are starts (below), not restarts.
+
+From Python:
+
+```python
+from gpuwm_ocean import CoupledOceanIce, restart
+m = CoupledOceanIce.real("case1")
+end, _ = m.run(m.initial_state(), 1440)                 # 15 days
+restart.write("r.npz", m, end, step=1440, start="2026-11-08")
+m2 = CoupledOceanIce.real("case1")                      # in this process or another
+s, meta = restart.load("r.npz", m2)                     # sets m2's air targets (and clock) from the file
+end2, _ = m2.run(s, 1440)                               # = 2,880 steps straight, to the byte
+```
+
 ## A different start
 
-To start from an ocean analysis, from a restart of another model, or from different ice:
-build the case with `init` (for the grid, the mask and the air fields), then write the new
-fields over the arrays of `start.npz` under the names, shapes and units above, on the grid of
-`grid.bin`, with land cells at 0. Keep to the model's conventions:
+To start from an ocean analysis, from the state of another model, or from different ice: build
+the case with `init` (for the grid, the mask and the air fields), then write the new fields over
+the arrays of `start.npz` under the names, shapes and units above, on the grid of `grid.bin`,
+with land cells at 0. `run --save` writes a run's end state as `end_state.npz` under these same
+names, so it can be written over a case's `start.npz` as it is. Keep to the model's
+conventions:
 
 - temperature is in degrees C;
 - velocities belong on the faces of the C grid and must be 0 on closed faces (`mask_u`,
@@ -305,6 +379,15 @@ fields over the arrays of `start.npz` under the names, shapes and units above, o
 - ice volume is per unit cell area, not thickness;
 - an ocean that is not at rest should bring a sea-surface height consistent with its flow,
   or the first hours are an adjustment.
+
+**A start is not a restart.** A run from a `start.npz` begins with no frazil heat
+(`q_frazil` 0), relaxes its air to the air it starts from (the `air_*` arrays are both the
+air's start and its targets), and counts its days from the case's date. So a state written over
+`start.npz` starts a new run from that state; it does not continue the run that made it. Over
+15 days on the real 1 degree case, starting again from day 15's state this way moved the day-30
+sea-surface temperature by 0.12 K rms (1.6 K at most) with the case's own air kept, and 1.2 K
+rms (3.3 K at most) with the day-15 air written over the targets as well, against the run never
+stopped. To continue a run, use its `restart.npz`.
 
 From Python the same state is a dict: `model.initial_state()` returns it, and
 `model.run(state, steps)` takes any state of that layout, so a start can also be built in
@@ -318,3 +401,10 @@ s["ocean"]["T"] = m.cp.asarray(my_T)     # (30, 180, 360) float64, degrees C
 end, _ = m.run(s, 96)                    # one day
 ```
 
+A run continued in memory this way (`m.run(end, ...)` on the same model) is exact too: the
+model's air targets and clock are those of the run that made `end`. With the analysed air the
+model has a clock: `initial_state()` sets it to the start, and each `run` reads the air at its own
+time and moves the clock on, so `m.run(end, 96)` is the second day. A run continued in another
+process sets the clock to the time its state is from first: `m.set_time(86400.0)` before
+`m.run(saved_state, 96)` (a restart file does this itself, see Restarts). The stand-in air has no
+clock.

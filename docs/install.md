@@ -23,7 +23,8 @@ The extras:
 - `gpu-cu13`: CuPy and NVIDIA's runtime compiler for CUDA 13, through `gpuwm[gpu-cu13]`;
 - `maps`: empty, kept so older install lines work. Maps are drawn by gpuwm's Rust renderer,
   which comes with gpuwm;
-- `real`: netCDF4 and pygrib, for real-Earth cases (`fetch`, `init`, `real`);
+- `real`: netCDF4, for real-Earth cases (`fetch`, `init`, `real`); GRIB2 files are read by gpuwm's own
+  GRIB2 reader, which comes with gpuwm;
 - `test`: pytest.
 
 A wheel holds everything the model runs: the forward kernels, the generated tangent-linear
@@ -49,14 +50,28 @@ These are the README's commands. Times are for a recent card and include compili
 
 ```
 gpuwm-ocean --version
+gpuwm-ocean doctor                                                     # exit 0: a run can start here
 gpuwm-ocean run --grid idealized-5deg --days 2 --out run5 --maps        # seconds; prints "finite": true
 gpuwm-ocean adjoint-test --grid idealized-5deg                         # a few minutes; exit 0
 gpuwm-ocean sensitivity --grid idealized-5deg --steps 6 --spinup-steps 1440 \
     --response sst:35,60,300,350 --out sens5                           # check.outcome "confirmed"
 ```
 
-- `run` writes `run5/run.json` (budgets, wall time, the sha256 of the end state) and, with
-  `--maps`, five maps of the start and five of the end. Open the maps.
+- `doctor` lists, one line each in the form of `gpuwm doctor` (`ok`, `info`, `SHORT`,
+  `MISSING`, `FAIL`, and what to do after `->`): the Python, package, gpuwm and CuPy versions;
+  the card's name, compute capability and memory, its driver and CUDA versions; whether a
+  forward kernel compiles for the card; the card memory each grid's commands are measured to
+  need against the memory free now; CuPy's kernel cache; the map renderer; the programs; the
+  data folder (the fixed files, each day fetched and its OISST kind, the cached weights); and
+  the forward a run would take. It exits 1 with the reason on its last line when a run could
+  not start (no CuPy, no card, kernels that do not compile, an unreadable `GPUWM_OCEAN_FAST`, a
+  missing program, or less free card memory than the smallest run needs). `--json` gives the
+  same items.
+- `run` names its forward in one line on stderr and writes `run5/run.json` (budgets, the time
+  of the steps and of the fast path's setup, the sha256 of the end state), `run5/restart.npz`
+  and, with `--maps`, five maps of the start and five of the end, with one line on stderr for
+  each five. The first fast run on a card adds one line saying it compiled its kernels. Open
+  the maps.
 - `adjoint-test` exits 0 only when every check passes (G1, G2 for the whole model and per
   kernel, G3 in every window, G4, checkpoints) and exits 1 naming the ones that did not.
 - `sensitivity` exits 3 when its own finite-difference check refutes the map or cannot judge a value (every size switched, or at the floor); its last line says the perturbation size below which the map holds.
@@ -72,15 +87,16 @@ and card-free doors run; **no model run has been made on a Windows card.**
 with fused multiply-adds, which each card architecture contracts in its own way, so the default end
 state differs between card types in its last bits. `--strict` compiles without contraction (and with
 IEEE divide and square root) and gives the same bytes on both card types measured. The end-state
-sha256 of `gpuwm-ocean run --grid idealized-5deg --days 2` in 0.1.1 (Linux, gpuwm 3.0.11):
+sha256 of `gpuwm-ocean run --grid idealized-5deg --days 2` in 0.1.2 (Linux, gpuwm 3.0.12):
 
 | Card | default (the fast forward path) | `GPUWM_OCEAN_FAST=0` (the reference kernels) | `--strict` |
 |---|---|---|---|
-| a 16 GB sm_120 card | `098aa7657520c04fc63077336ab58c53ea9ba9e7f4c496b013f5cc7e0fc826cc` | `4c302336d1126f77d5f409866e2fb689937c828101fbad602899eb206f91c1a4` | `aeedc063d44a8c1fe92aa993b3f3748901f53a80a825c74182b1ca8007c9e977` |
-| a 24 GB sm_89 card | `9515ef712c8ad0914d5cbd9b02bf47fee933f25847574d3f92206134535013ac` | `c336324cf1377914f85bbb7c70cf6ce45338dd28d9a7c2a7ca4def65cd21faa9` | `aeedc063d44a8c1fe92aa993b3f3748901f53a80a825c74182b1ca8007c9e977` |
+| a 16 GB sm_120 card | `623f826b580143494d8aa44c0f07d45f791844d3ef5b69e9a2624a0da47ef661` | `4878a0a3d97542418ef2a3458be0693b123d168119ffdf83814a5e5243b26816` | `e70d03aab7a241dc356ea0d2052244cd4bb394e08ec410f92b22fcfa7967fafd` |
+| a 24 GB sm_89 card | `229893b30c4a4fa207a67d259b45b1bc74a01fdf7fefe4c7adfde8046d03a24f` | `c2c5a6661de7f7bc27ef03846197d9b11fe34de5ed4c3678a66b3ae2b8785653` | `e70d03aab7a241dc356ea0d2052244cd4bb394e08ec410f92b22fcfa7967fafd` |
 
-The `GPUWM_OCEAN_FAST=0` and `--strict` columns are 0.1.0's default and strict end states, byte for
-byte. The default column changed in 0.1.1 with the default forward (docs/options.md).
+Every column changed in 0.1.2 with the sea-ice area fix (the ice thermodynamics no longer takes
+area each step; CHANGELOG.md). The default column changed in 0.1.1 too, with the default forward
+(docs/options.md).
 
 `tools/release_gate.py` compares no end state across cards: each of its checks is made on the card
 it runs on.

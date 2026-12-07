@@ -286,7 +286,7 @@ def adjoint_test(spec: dict, *, spinup_steps: int = 48, windows=(1, 6), release:
     from ..runtime import check_mode
     lin = {"mixing": check_mode("mixing", mixing), "frazil": check_mode("frazil", frazil)}
     t_start = time.time()
-    model = build_model(spec, fast=False)   # the forward the derivatives are of
+    model = build_model(spec, fast=False, air="standin")   # the forward the derivatives are of
     rec = {"what": "gpuwm-ocean adjoint-test", "spec": spec, "config": model.config(),
            "environment": environment(), "spinup_steps": spinup_steps, "windows": list(windows),
            "release_size": release,

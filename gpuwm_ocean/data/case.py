@@ -19,12 +19,20 @@ Start (``start.npz``):
   or ice temperature, so these are ASSUMED: 1.5 m of ice and 0.15 m of snow in the north,
   0.8 m and 0.05 m in the south, surface temperature min(GFS 2 m temperature, 271 K) and
   layer temperatures linear from the surface to -1.8 C;
-- the air slab on an icosahedral mesh (10,242 cells): GFS 2 m temperature and specific
-  humidity, 10 m wind and surface pressure at f006, and the means of the four 6-hourly
-  averages f006 to f024 of downward short and long wave and precipitation. The slab relaxes to
-  this same state for the whole run (a fixed day, no diurnal or seasonal cycle).
+- the air on an icosahedral mesh (10,242 cells), two ways:
 
-Reads netCDF with netCDF4 and GRIB with pygrib (the ``[real]`` extra).
+  - ``air.npz``, the analysed air through the run (``air_days`` days, default 30; the default
+    air of a run): NOAA GFS 2 m temperature and humidity, 10 m wind and surface pressure every 6
+    hours and the 6-hour means of downward short and long wave and precipitation, from each
+    day's own 00 UTC cycle (a day with no cycle yet takes the newest cycle's forecast):
+    :mod:`gpuwm_ocean.data.air`;
+  - the stand-in slab's air in ``start.npz``: GFS 2 m temperature and specific humidity, 10 m
+    wind and surface pressure at f006, and the means of the four 6-hourly averages f006 to
+    f024 of downward short and long wave and precipitation. The slab relaxes to this same state
+    for the whole run (a fixed day, no diurnal or seasonal cycle).
+
+Reads netCDF with netCDF4 (the ``[real]`` extra) and GRIB2 through gpuwm's own GRIB2 reader
+(:mod:`gpuwm_ocean.data.grib`); no pygrib.
 """
 from __future__ import annotations
 
@@ -114,15 +122,13 @@ def _levels(field, dep, zc, wet, rep, east=None, north=None, report=None):
 
 
 def _gfs(path: Path, short: str, step_type=None):
-    import pygrib
-    gr = pygrib.open(str(path))
-    try:
-        for m in gr:
-            if m.shortName == short and (step_type is None or m.stepType == step_type):
-                return m.values.astype(np.float64)
-    finally:
-        gr.close()
-    raise KeyError(f"{path.name}: no {short}")
+    """One GFS 1 degree field (rows 90N..90S, columns 0..359E) by its short name; ``step_type="avg"``
+    asks for a time average (the radiation and precipitation means), which the short name's table
+    entry carries (:data:`gpuwm_ocean.data.grib.GFS_FIELDS`)."""
+    from . import grib
+    if step_type == "avg" and grib.GFS_FIELDS[short][5] != 8:
+        raise KeyError(f"{Path(path).name}: {short} is not a time average")
+    return grib.field(path, short)
 
 
 def _bilinear(a, lat_deg, lon_deg):
@@ -208,6 +214,7 @@ def build_case(
     h_min: float | None = None,
     start: str = "woa",
     surface: str = "oisst",
+    air_days: float = 30.0,
     log=print,
 ) -> dict:
     from ..grid import refuse_res
@@ -335,7 +342,7 @@ def build_case(
         tsfc_desc = "min(GFS 2 m T, 271 K)"
         mesh_name = mesh["name"]
     else:
-        # Ocean+sea-ice only case for coupling to an external atmosphere (no GFS / pygrib needed)
+        # Ocean+sea-ice only case for coupling to an external atmosphere (no GFS air needed)
         air = None
         tsfc = np.where(conc > 0, np.where(north, 266.15, 270.15), 271.35) * wet + (1 - wet) * 273.15
         tsfc_desc = "assumed 266.15 K north / 270.15 K south over ice (overridden by coupled atmosphere)"
@@ -357,6 +364,12 @@ def build_case(
         start.update({f"air_{k}": v for k, v in air.items()})
         start["mesh_level"] = np.asarray(mesh_level)
     np.savez(out / "start.npz", **start)
+    (out / "air.npz").unlink(missing_ok=True)
+    if air is not None and air_days > 0:
+        from . import air as A
+        plan = A.fetch(date, air_days, root, log=log)
+        rep["air"] = A.write_case_air(out, plan, root, mesh)
+        log(f"air: {json.dumps(rep['air'])}")
     area = g["area_t"]
     rep.update({"wet_cells": int(wet.sum()), "nz": nz, "mesh": mesh_name,
                 "include_air": bool(include_air),
