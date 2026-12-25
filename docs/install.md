@@ -9,7 +9,7 @@
 | Cards it has run on | sm_120 cards of 32, 16 and 96 GB (compute capability 12.0), and a 24 GB sm_89 card (compute capability 8.9: the 5-degree run, `adjoint-test`, `sensitivity` and the card tests). No other card family has been tried. |
 | System | Linux x86-64 with glibc 2.28 or newer (wheel tag `manylinux_2_28_x86_64`), or Windows on x86-64 (`win_amd64`). On any other system, pip builds from the source distribution, which needs Rust's `cargo`. |
 | Python | 3.11 or newer. |
-| gpuwm | `gpuwm>=3.0.8,<3.1` (pip installs it). Its `gpuwm.ad` module runs the derivative kernels; a forward run does not import it. |
+| gpuwm | `gpuwm>=3.0.8,<3.2` (pip installs it). Its `gpuwm.ad` module runs the derivative kernels; a forward run does not import it. |
 | Host memory | Building a real case takes a few GB; 0.25 degree takes the most. |
 | Network | Only for `fetch` and `real`: under 1 GB from NOAA, once (below). A run needs none. |
 

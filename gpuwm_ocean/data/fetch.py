@@ -5,6 +5,9 @@
 - ETOPO 2022 60 arc-second bed elevation (NOAA NCEI), doi:10.25921/fd45-gt74;
 - World Ocean Atlas 2023 temperature and salinity, 1 degree, 1991-2020 climatology, the
   month of the start and the annual mean (NOAA NCEI; Locarnini et al. 2024, Reagan et al. 2024);
+  with ``--ocean-only`` also the salinity of all twelve months, which gpuwm-global's ocean start
+  (``gpuwm-global ocean build-init``, on the tripolar grids) reads for its surface-salinity targets
+  (``woa_months``, below);
 - NOAA OISST v2.1 daily sea-surface temperature and ice concentration for the start day
   (Huang et al. 2021, doi:10.1175/JCLI-D-20-0166.1); the final file when there is one,
   otherwise the preliminary one;
@@ -38,7 +41,38 @@ OISST = ("https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpo
          "{ym}/oisst-avhrr-v02r01.{ymd}{suffix}.nc")
 GFS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{ymd}/00/atmos/gfs.t00z.pgrb2.1p00.f{h:03d}"
 
-#: sha256 of the fixed files, read from the files fetched on 25 Nov 2026
+#: which WOA23 months a fetch brings, besides ETOPO: "start" is the start's month and the annual
+#: mean of temperature and salinity (what this package's own ``init`` reads); "salinity" adds the
+#: salinity of all twelve months (about 53 MB each), which gpuwm-global's ocean start on the
+#: tripolar grids reads for its monthly surface-salinity targets; "all" adds the temperature of all
+#: twelve months too, which gpuwm-global's start on its regular 1 degree grid reads (its targets and
+#: sponge rows). ``--ocean-only`` (a host atmosphere drives the ocean) defaults to "salinity".
+#: THE BREAKAGE THIS PREVENTS (recast-woof-ocean 0.1.2 with gpuwm-global 0.5.2, 16 Dec 2026): the
+#: coupled-ocean steps of gpuwm-hex's guide fetched with --ocean-only and then stopped in
+#: gpuwm-global's build-init at woa23_decav91C0_s01_01.nc, the first month not fetched.
+WOA_MONTHS = ("start", "salinity", "all")
+
+
+def woa_names(month: int, months: str = "start") -> list[tuple[str, str]]:
+    """``(file name, url)`` of the WOA23 files a fetch for a start in ``month`` brings."""
+    if months not in WOA_MONTHS:
+        raise SystemExit(f"fetch: unknown WOA23 months {months!r} (offered: {', '.join(WOA_MONTHS)})")
+    want = {"temperature": {month, 0}, "salinity": {month, 0}}
+    if months in ("salinity", "all"):
+        want["salinity"] |= set(range(1, 13))
+    if months == "all":
+        want["temperature"] |= set(range(1, 13))
+    out = []
+    for var, v in (("temperature", "t"), ("salinity", "s")):
+        # the start's month first, then the annual mean, then the other months in order
+        for mm in [month, 0] + sorted(want[var] - {month, 0}):
+            url = WOA.format(var=var, v=v, mm=mm)
+            out.append((url.rsplit("/", 1)[1], url))
+    return out
+
+
+#: sha256 of the fixed files, read from the files fetched on 25 Nov 2026 (ETOPO, the annual
+#: means and November) and on 18 Dec 2026 (the other months)
 PINNED: dict[str, str] = {}
 PINS_FILE = Path(__file__).with_name("pins.json")
 if PINS_FILE.exists():
@@ -151,18 +185,24 @@ def no_gfs_message(date: dt.date, url: str, code: int) -> str:
             f"NOAA's bucket by about {GFS_READY_UTC} UTC that day; for an ocean-only case, --ocean-only skips GFS")
 
 
-def fetch(date: str, data_dir, *, include_gfs: bool = True, analysis: str | None = None, log=say) -> dict:
+def fetch(date: str, data_dir, *, include_gfs: bool = True, analysis: str | None = None,
+          woa_months: str | None = None, log=say) -> dict:
     """Fetch public NOAA inputs for 00 UTC on ``date`` (YYYY-MM-DD) into ``data_dir``.
 
     With ``include_gfs=False`` (``--ocean-only``), downloads only ETOPO 2022, WOA23
     climatology and daily OISST v2.1 — skipping the GFS GRIB files needed only by
     the standalone air slab so a coupled atmosphere model can drive the ocean directly.
+    ``woa_months`` (``--woa-months``) says which WOA23 months come (``WOA_MONTHS``); by default
+    the start's month and the annual mean, and with ``--ocean-only`` the salinity of every month
+    too, which gpuwm-global's tripolar ocean start reads.
 
     The day's files come first, so a day NOAA has not posted yet is refused (saying when it
     normally appears) before the large fixed files are downloaded. The last line gives the
     totals."""
     t_start = time.perf_counter()
     d = dt.date.fromisoformat(date)
+    woa_months = woa_months or ("start" if include_gfs else "salinity")
+    woa = woa_names(d.month, woa_months)
     root = Path(data_dir)
     fixed, dated = root / "fixed", root / "dated" / d.strftime("%Y%m%d")
     fixed.mkdir(parents=True, exist_ok=True)
@@ -203,6 +243,7 @@ def fetch(date: str, data_dir, *, include_gfs: bool = True, analysis: str | None
                 manifest[k] = old[k]
     manifest["files"]["dated/oisst.nc"] = {"sha256": _sha256(oisst)}
     manifest["include_gfs"] = bool(include_gfs)
+    manifest["woa_months"] = woa_months
     if include_gfs:
         for h in (6, 12, 18, 24):
             p = dated / f"gfs.t00z.pgrb2.1p00.f{h:03d}"
@@ -216,11 +257,7 @@ def fetch(date: str, data_dir, *, include_gfs: bool = True, analysis: str | None
                     raise
             manifest["files"][f"dated/{p.name}"] = {"url": url, "sha256": _sha256(p)}
 
-    want = {"ETOPO_2022_v1_60s_N90W180_bed.nc": ETOPO}
-    for var, v in (("temperature", "t"), ("salinity", "s")):
-        for mm in (d.month, 0):
-            url = WOA.format(var=var, v=v, mm=mm)
-            want[url.rsplit("/", 1)[1]] = url
+    want = {"ETOPO_2022_v1_60s_N90W180_bed.nc": ETOPO, **dict(woa)}
     for name, url in want.items():
         p = fixed / name
         if not p.exists():

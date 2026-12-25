@@ -116,7 +116,11 @@ for the 5-degree grid, and level 5 (10,242 cells, about 240 km) for the 1-degree
       surface temperature and linear internal ice temperatures are assumed.
   - **Coupled-atmosphere mode (`--ocean-only`):** `gpuwm-ocean fetch --date YYYY-MM-DD --ocean-only`
     and `gpuwm-ocean init --date YYYY-MM-DD --res 1 --ocean-only --out case1` omit the GFS slab
-    files so an external atmosphere model drives the ocean directly.
+    files so an external atmosphere model drives the ocean directly. The fetch then also brings the
+    WOA23 salinity of all twelve months (about 53 MB each, since 0.1.3), which gpuwm-global's
+    tripolar ocean start (`gpuwm-global ocean build-init --woa-dir DATA/fixed`) reads;
+    `--woa-months start|salinity|all` chooses (`all` adds every month's temperature, which
+    gpuwm-global's 1 degree start reads).
     Replacing this climatological cold start with a public date-specific 3-D ocean and sea-ice
     analysis (such as NOAA/NCEP Global RTOFS) is the natural next step.
 

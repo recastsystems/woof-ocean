@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.3
+
+Changed
+- Installs beside gpuwm 3.1: the requirement is `gpuwm>=3.0.8,<3.2`, and `gpuwm-ocean doctor` says the same. 0.1.2
+  asked for a gpuwm below 3.1, so pip kept gpuwm at 3.0.19.
+
+Fixed
+- `fetch --ocean-only` also fetches the WOA23 salinity of all twelve months (about 53 MB each), which gpuwm-global's
+  ocean start on the tripolar grids (`gpuwm-global ocean build-init`) reads for its monthly surface-salinity targets.
+  With 0.1.2 it fetched only the start's month and the annual mean, so the coupled-ocean steps of gpuwm-hex's guide
+  (`fetch --ocean-only --analysis rtofs`, then `build-init --woa-dir DATA/fixed`) stopped in build-init at
+  `woa23_decav91C0_s01_01.nc`, the first month not fetched. `--woa-months` names the set: `start` (the start's month
+  and the annual mean of temperature and salinity, the default without `--ocean-only`, as in 0.1.2), `salinity` (the
+  default with `--ocean-only`) or `all` (every month's temperature too, which gpuwm-global's start on its regular
+  1 degree grid reads). Every month is checked against its sha256 (`gpuwm_ocean/data/pins.json`, read from the files
+  NCEI served on 18 Dec 2026), and the manifest records `woa_months`. A fetch without `--ocean-only` downloads what
+  0.1.2 did.
+
 ## 0.1.2
 
 New

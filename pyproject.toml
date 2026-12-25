@@ -11,7 +11,7 @@ build-backend = "setuptools.build_meta"
 # install lines in one go). The import package (gpuwm_ocean) and the command (gpuwm-ocean) do
 # not follow it.
 name = "recast-woof-ocean"
-version = "0.1.2"
+version = "0.1.3"
 description = "Experimental differentiable ocean and sea-ice model on the GPU, with its tangent-linear and adjoint"
 readme = "README.md"
 license = "Apache-2.0"
@@ -38,15 +38,15 @@ dependencies = [
     "numpy>=2",
     # gpuwm.ad (the derivative launcher, checkpoint schedule and gate definitions) arrived in 3.0.7;
     # the committed derivative kernels are written by 3.0.8's generator and compiled against its header
-    "gpuwm>=3.0.8,<3.1",
+    "gpuwm>=3.0.8,<3.2",
 ]
 
 [project.urls]
 Repository = "https://github.com/recastsystems/woof-ocean"
-Changelog = "https://github.com/recastsystems/woof-ocean/blob/v0.1.2/CHANGELOG.md"
+Changelog = "https://github.com/recastsystems/woof-ocean/blob/v0.1.3/CHANGELOG.md"
 
 [project.optional-dependencies]
-gpu-cu13 = ["gpuwm[gpu-cu13]>=3.0.8,<3.1"]
+gpu-cu13 = ["gpuwm[gpu-cu13]>=3.0.8,<3.2"]
 real = ["netCDF4>=1.6"]
 # maps are drawn by gpuwm's Rust renderer (in the gpuwm wheel); the extra is kept, empty, so
 # older install lines still work

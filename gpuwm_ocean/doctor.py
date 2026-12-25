@@ -211,11 +211,11 @@ def doctor(data_dir=None) -> tuple[list, list]:
         stops.append("gpuwm is not installed")
     else:
         parts = tuple(int(x) for x in gv.split(".")[:3] if x.isdigit())
-        good = (3, 0, 8) <= parts < (3, 1)
-        items.append(_item("ok" if good else "FAIL", "gpuwm", f"{gv} (needs >=3.0.8,<3.1)",
-                           "" if good else 'pip install "gpuwm>=3.0.8,<3.1"'))
+        good = (3, 0, 8) <= parts < (3, 2)
+        items.append(_item("ok" if good else "FAIL", "gpuwm", f"{gv} (needs >=3.0.8,<3.2)",
+                           "" if good else 'pip install "gpuwm>=3.0.8,<3.2"'))
         if not good:
-            stops.append(f"gpuwm {gv} is outside >=3.0.8,<3.1")
+            stops.append(f"gpuwm {gv} is outside >=3.0.8,<3.2")
     try:
         fast = F.requested()
         items.append(_item("ok", "forward", F.forward_line().removeprefix("forward: ")))

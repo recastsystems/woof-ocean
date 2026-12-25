@@ -535,7 +535,7 @@ def cmd_fetch(args) -> int:
     from .data.fetch import fetch
     from .grid import default_dir
     data = args.data or (default_dir() / "data")
-    m = fetch(args.date, data, include_gfs=not args.ocean_only, analysis=args.analysis)
+    m = fetch(args.date, data, include_gfs=not args.ocean_only, analysis=args.analysis, woa_months=args.woa_months)
     out = {"date": m["date"], "files": len(m["files"]), "oisst": m.get("oisst_kind")}
     if not args.ocean_only and args.days > 0:
         from .data import air as A
@@ -679,7 +679,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--date", required=True, help="start day, YYYY-MM-DD (00 UTC)")
     p.add_argument("--data", help="data folder (default ~/.cache/gpuwm-ocean/data)")
     p.add_argument("--ocean-only", action="store_true",
-                   help="download ETOPO 2022, WOA23 and OISST v2.1 only (skip GFS slab files for coupled runs)")
+                   help="download ETOPO 2022, WOA23 and OISST v2.1 only (skip GFS slab files for coupled runs); "
+                        "WOA23 then includes the salinity of all twelve months, which gpuwm-global's tripolar "
+                        "ocean start reads")
+    p.add_argument("--woa-months", choices=("start", "salinity", "all"), default=None,
+                   help="which WOA23 months to fetch: start (the start's month and the annual mean, the default), "
+                        "salinity (also every month's salinity, about 53 MB each: gpuwm-global's tripolar ocean "
+                        "start; the default with --ocean-only) or all (also every month's temperature: "
+                        "gpuwm-global's 1 degree ocean start)")
     p.add_argument("--days", type=float, default=30.0,
                    help="also fetch the analysed air for this many days from the start (default 30; 0 for none): "
                         "the GFS 00 UTC cycle of each day, or the newest cycle's forecast for days not yet analysed")

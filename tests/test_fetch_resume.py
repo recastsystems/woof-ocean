@@ -75,7 +75,9 @@ def test_fetch_ocean_only_skips_gfs(tmp_path, monkeypatch):
     monkeypatch.setattr(F, "PINNED", {})
     m = F.fetch("2026-11-08", tmp_path, include_gfs=False, log=lambda *a: None)
     assert m["include_gfs"] is False
-    assert len(seen) == 6  # ETOPO + 4 WOA23 + OISST
+    # ETOPO + OISST + WOA23: the start's month and the annual mean of T and S, and the eleven other salinity months
+    # gpuwm-global's tripolar start reads (tests/test_fetch_woa_months.py)
+    assert len(seen) == 17
     assert all("gfs" not in u.lower() for u in seen)
 
 
